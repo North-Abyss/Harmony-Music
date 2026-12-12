@@ -65,7 +65,11 @@ fi
 
 if [[ "$current_branch" != "$TARGET_BRANCH" ]]; then
     echo -e "${YELLOW}Switching to branch $TARGET_BRANCH...${NC}"
-    git checkout "$TARGET_BRANCH" || git checkout -b "$TARGET_BRANCH"
+    if git show-ref --verify --quiet "refs/heads/$TARGET_BRANCH"; then
+        git checkout "$TARGET_BRANCH"
+    else
+        git checkout -b "$TARGET_BRANCH"
+    fi
 fi
 
 # 2. Stage and Commit
@@ -83,9 +87,13 @@ else
 fi
 
 # 3. Fetch, Pull, Push
-echo -e "${BLUE}Fetching and pulling from origin/$TARGET_BRANCH...${NC}"
-git fetch origin "$TARGET_BRANCH" --tags || true
-git pull --rebase origin "$TARGET_BRANCH" || true
+if git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
+    echo -e "${BLUE}Fetching and pulling from origin/$TARGET_BRANCH...${NC}"
+    git fetch origin "$TARGET_BRANCH" --tags || true
+    git pull --rebase origin "$TARGET_BRANCH" || true
+else
+    echo -e "${YELLOW}Remote branch origin/$TARGET_BRANCH does not exist yet; pushing it.${NC}"
+fi
 git push origin "$TARGET_BRANCH"
 
 echo -e "${GREEN}Git sync completed for branch '$TARGET_BRANCH'!${NC}"

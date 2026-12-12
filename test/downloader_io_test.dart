@@ -7,7 +7,8 @@ import 'package:harmonymusic/services/downloader.dart';
 import 'package:harmonymusic/services/downloader_io.dart';
 
 void main() {
-  test('forwards stream headers, overwrites stale partial file and reports bytes',
+  test(
+      'forwards stream headers, overwrites stale partial file and reports bytes',
       () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final seenHeaders = <String, String>{};
@@ -46,14 +47,14 @@ void main() {
 
   test('isCurrentSong compares by media id, not object identity', () {
     final downloader = Downloader();
-    const playing = MediaItem(
-        id: 'same-id', title: 'A', album: 'Album', artist: 'Artist');
+    const playing =
+        MediaItem(id: 'same-id', title: 'A', album: 'Album', artist: 'Artist');
     downloader.currentSong = playing;
 
-    const rebuilt = MediaItem(
-        id: 'same-id', title: 'A', album: 'Album', artist: 'Artist');
-    const other = MediaItem(
-        id: 'other-id', title: 'B', album: 'Album', artist: 'Artist');
+    const rebuilt =
+        MediaItem(id: 'same-id', title: 'A', album: 'Album', artist: 'Artist');
+    const other =
+        MediaItem(id: 'other-id', title: 'B', album: 'Album', artist: 'Artist');
 
     expect(downloader.isCurrentSong(playing), isTrue);
     expect(downloader.isCurrentSong(rebuilt), isTrue);

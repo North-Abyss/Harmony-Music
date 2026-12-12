@@ -7,11 +7,11 @@ jobs:
     runs-on: windows-latest
     
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-          flutter-version: '3.24.2'
+          flutter-version: '3.44.0'
       
       - name: Install InnoSetup if missing
         run: |
@@ -43,7 +43,7 @@ jobs:
           $exeFile = Get-ChildItem -Path "$($lastSubDir.FullName)/*.exe" | Select-Object -First 1
           if ($exeFile) {
               echo "Found .exe file: $($exeFile.FullName)"
-              echo "::set-output name=exe_path::$($exeFile.FullName)"
+              echo "exe_path=$($exeFile.FullName)" >> $GITHUB_OUTPUT
           } else {
               Write-Error "No .exe files found in the dist directory."
               exit 1

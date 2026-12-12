@@ -25,10 +25,10 @@ class SongDownloadButton extends StatelessWidget {
       final song =
           calledFromPlayer ? playerController.currentSong.value : song_;
       if (song == null && calledFromPlayer) return const SizedBox.shrink();
-      final isDownloadingDone = (downloader.songQueue
-              .any((queued) => queued.id == song?.id) &&
-          downloader.isCurrentSong(song) &&
-          downloader.songDownloadingProgress.value == 100);
+      final isDownloadingDone =
+          (downloader.songQueue.any((queued) => queued.id == song?.id) &&
+              downloader.isCurrentSong(song) &&
+              downloader.songDownloadingProgress.value == 100);
       if (isDownloadingDoneCallback != null) {
         isDownloadingDoneCallback!(isDownloadingDone);
       }

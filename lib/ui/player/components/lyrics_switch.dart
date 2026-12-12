@@ -58,7 +58,8 @@ class LyricsSwitch extends StatelessWidget {
                     ],
                   ),
                   IconButton(
-                    onPressed: () => playerController.translateLyricsToEnglish(),
+                    onPressed: () =>
+                        playerController.translateLyricsToEnglish(),
                     icon: const Icon(Icons.translate),
                     color: Colors.white,
                     tooltip:

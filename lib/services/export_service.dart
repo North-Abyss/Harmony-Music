@@ -48,7 +48,8 @@ class ExportService {
     Future<Directory?> Function()? externalProvider,
     bool Function()? isMobile,
   })  : _downloadsProvider = downloadsProvider ?? getDownloadsDirectory,
-        _documentsProvider = documentsProvider ?? getApplicationDocumentsDirectory,
+        _documentsProvider =
+            documentsProvider ?? getApplicationDocumentsDirectory,
         _externalProvider = externalProvider ?? getExternalStorageDirectory,
         _isMobile = isMobile ?? _defaultIsMobile;
 

@@ -69,9 +69,8 @@ class LibreTranslateProvider implements TranslationProvider {
       ),
     );
 
-    final translated = response.data is Map
-        ? response.data['translatedText']
-        : null;
+    final translated =
+        response.data is Map ? response.data['translatedText'] : null;
     if (translated is List) {
       return translated.map((line) => line.toString()).toList();
     }
@@ -116,9 +115,7 @@ class LyricsTranslationService {
         buffer.writeln(line);
         continue;
       }
-      final replacement = index < translated.length
-          ? translated[index]
-          : text;
+      final replacement = index < translated.length ? translated[index] : text;
       index++;
       buffer.writeln('$timestamp$replacement');
     }

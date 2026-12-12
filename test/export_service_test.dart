@@ -16,7 +16,8 @@ void main() {
 
   Future<Directory?> fixedProvider(Directory dir) async => dir;
 
-  test('resolveExportDirectory uses a configured path and creates it', () async {
+  test('resolveExportDirectory uses a configured path and creates it',
+      () async {
     final configured = Directory('${temp.path}/nested/export');
     final service = ExportService(
       downloadsProvider: () => fixedProvider(temp),
@@ -39,7 +40,8 @@ void main() {
       isMobile: () => false,
     );
 
-    final resolved = await service.resolveExportDirectory('/definitely/missing');
+    final resolved =
+        await service.resolveExportDirectory('/definitely/missing');
 
     expect(resolved.path, downloads.path);
   });
@@ -73,7 +75,8 @@ void main() {
     expect(files.first.path, endsWith('song.m4a'));
   });
 
-  test('exportFiles copies, renames clashes, skips missing and reports progress',
+  test(
+      'exportFiles copies, renames clashes, skips missing and reports progress',
       () async {
     final sourceDir = Directory('${temp.path}/source');
     final destDir = Directory('${temp.path}/dest');

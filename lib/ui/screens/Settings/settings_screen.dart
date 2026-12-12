@@ -571,30 +571,30 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                   ListTile(
-                      contentPadding: const EdgeInsets.only(left: 5, right: 10),
-                      title: Text("exportDowloadedFiles".tr),
-                      subtitle: Text(
-                        "exportDowloadedFilesDes".tr,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      isThreeLine: true,
-                      onTap: () => showDialog(
-                        context: context,
-                        builder: (context) => const ExportFileDialog(),
-                      ).whenComplete(
-                          () => Get.delete<ExportFileDialogController>()),
+                    contentPadding: const EdgeInsets.only(left: 5, right: 10),
+                    title: Text("exportDowloadedFiles".tr),
+                    subtitle: Text(
+                      "exportDowloadedFilesDes".tr,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
+                    isThreeLine: true,
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (context) => const ExportFileDialog(),
+                    ).whenComplete(
+                        () => Get.delete<ExportFileDialogController>()),
+                  ),
                   ListTile(
-                      contentPadding:
-                          const EdgeInsets.only(left: 5, right: 10, top: 0),
-                      title: Text("exportedFileLocation".tr),
-                      subtitle: Obx(() => Text(
-                          settingsController.exportLocationPath.value,
-                          style: Theme.of(context).textTheme.bodyMedium)),
-                      onTap: () async {
-                        settingsController.setExportedLocation();
-                      },
-                    ),
+                    contentPadding:
+                        const EdgeInsets.only(left: 5, right: 10, top: 0),
+                    title: Text("exportedFileLocation".tr),
+                    subtitle: Obx(() => Text(
+                        settingsController.exportLocationPath.value,
+                        style: Theme.of(context).textTheme.bodyMedium)),
+                    onTap: () async {
+                      settingsController.setExportedLocation();
+                    },
+                  ),
                 ],
               ),
               CustomExpansionTile(
@@ -859,14 +859,13 @@ Widget radioWidget(
           }
         },
         leading: RadioGroup(
-            groupValue: value.runtimeType == ThemeType
-                ? controller.themeModetype.value
-                : controller.discoverContentType.value,
-            onChanged: value.runtimeType == ThemeType
-                ? controller.onThemeChange
-                : controller.onContentChange,
-            child: Radio(
-                value: value),
+          groupValue: value.runtimeType == ThemeType
+              ? controller.themeModetype.value
+              : controller.discoverContentType.value,
+          onChanged: value.runtimeType == ThemeType
+              ? controller.onThemeChange
+              : controller.onContentChange,
+          child: Radio(value: value),
         ),
         title: Text(label),
       ));

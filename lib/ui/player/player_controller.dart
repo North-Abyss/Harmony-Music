@@ -28,6 +28,7 @@ import '/models/durationstate.dart';
 import '/services/music_service.dart';
 import '../widgets/keyboard_shortcuts_menu.dart';
 import '../widgets/lyrics_dialog.dart';
+
 class PlayerController extends GetxController
     with GetSingleTickerProviderStateMixin {
   final _audioHandler = Get.find<AudioHandler>();
@@ -149,16 +150,19 @@ class PlayerController extends GetxController
 
   // Focus scope nodes for Tab navigation
   final FocusScopeNode sidePanelFocus = FocusScopeNode(debugLabel: 'sidePanel');
-  final FocusScopeNode centerPanelFocus = FocusScopeNode(debugLabel: 'centerPanel');
+  final FocusScopeNode centerPanelFocus =
+      FocusScopeNode(debugLabel: 'centerPanel');
   final FocusScopeNode playerFocus = FocusScopeNode(debugLabel: 'player');
-  final FocusScopeNode miniPlayerFocus = FocusScopeNode(debugLabel: 'miniPlayer');
+  final FocusScopeNode miniPlayerFocus =
+      FocusScopeNode(debugLabel: 'miniPlayer');
   final FocusScopeNode searchFocus = FocusScopeNode(debugLabel: 'search');
 
   bool _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent) {
       final focusContext = FocusManager.instance.primaryFocus?.context;
-      final isTextFieldFocused = focusContext != null && 
-          (focusContext.widget is EditableText || focusContext.findAncestorWidgetOfExactType<TextField>() != null);
+      final isTextFieldFocused = focusContext != null &&
+          (focusContext.widget is EditableText ||
+              focusContext.findAncestorWidgetOfExactType<TextField>() != null);
 
       if (isTextFieldFocused) {
         if (event.logicalKey == LogicalKeyboardKey.escape) {
@@ -171,8 +175,10 @@ class PlayerController extends GetxController
       }
 
       if (event.logicalKey == LogicalKeyboardKey.tab) {
-        if (playerFocus.hasFocus || playerFocus.children.any((node) => node.hasFocus) ||
-            miniPlayerFocus.hasFocus || miniPlayerFocus.children.any((node) => node.hasFocus)) {
+        if (playerFocus.hasFocus ||
+            playerFocus.children.any((node) => node.hasFocus) ||
+            miniPlayerFocus.hasFocus ||
+            miniPlayerFocus.children.any((node) => node.hasFocus)) {
           centerPanelFocus.requestFocus();
         } else {
           if (playerPanelController.isPanelOpen) {
@@ -202,7 +208,8 @@ class PlayerController extends GetxController
           }
           if (!showLyricsflag.value) {
             showLyrics();
-          } else if (lyrics["synced"].isEmpty && lyrics['plainLyrics'].isEmpty) {
+          } else if (lyrics["synced"].isEmpty &&
+              lyrics['plainLyrics'].isEmpty) {
             showLyricsflag.value = false;
             showLyrics();
           }
@@ -235,7 +242,9 @@ class PlayerController extends GetxController
         return true;
       }
 
-      if (event.character == '?' || (event.logicalKey == LogicalKeyboardKey.slash && HardwareKeyboard.instance.isShiftPressed)) {
+      if (event.character == '?' ||
+          (event.logicalKey == LogicalKeyboardKey.slash &&
+              HardwareKeyboard.instance.isShiftPressed)) {
         showKeyboardShortcutsDialog(homeScaffoldkey.currentState!.context);
         return true;
       }
@@ -243,32 +252,35 @@ class PlayerController extends GetxController
       if (event.logicalKey == LogicalKeyboardKey.escape) {
         // Let the native Flutter dialog handler take care of Escape key for dialogs
         if (Get.isDialogOpen == true || Get.isBottomSheetOpen == true) {
-          return false; 
+          return false;
         }
-        
+
         if (playerPanelController.isPanelOpen) {
           playerPanelController.close();
           return true;
         }
-        
+
         final innerNav = Get.nestedKey(ScreenNavigationSetup.id)?.currentState;
         if (innerNav != null && innerNav.canPop()) {
           innerNav.pop();
           return true;
-        } 
-        
+        }
+
         // Prevent generic Escape from closing the app
         return true;
       }
-      if (event.logicalKey == LogicalKeyboardKey.space || event.logicalKey == LogicalKeyboardKey.mediaPlayPause) {
+      if (event.logicalKey == LogicalKeyboardKey.space ||
+          event.logicalKey == LogicalKeyboardKey.mediaPlayPause) {
         playPause();
         return true;
       }
-      if (event.logicalKey == LogicalKeyboardKey.keyN || event.logicalKey == LogicalKeyboardKey.mediaTrackNext) {
+      if (event.logicalKey == LogicalKeyboardKey.keyN ||
+          event.logicalKey == LogicalKeyboardKey.mediaTrackNext) {
         next();
         return true;
       }
-      if (event.logicalKey == LogicalKeyboardKey.keyB || event.logicalKey == LogicalKeyboardKey.mediaTrackPrevious) {
+      if (event.logicalKey == LogicalKeyboardKey.keyB ||
+          event.logicalKey == LogicalKeyboardKey.mediaTrackPrevious) {
         prev();
         return true;
       }
@@ -849,12 +861,16 @@ class PlayerController extends GetxController
   }
 
   void seekForward() {
-    final newPosition = progressBarStatus.value.current + const Duration(seconds: 5);
-    seek(newPosition > progressBarStatus.value.total ? progressBarStatus.value.total : newPosition);
+    final newPosition =
+        progressBarStatus.value.current + const Duration(seconds: 5);
+    seek(newPosition > progressBarStatus.value.total
+        ? progressBarStatus.value.total
+        : newPosition);
   }
 
   void seekBackward() {
-    final newPosition = progressBarStatus.value.current - const Duration(seconds: 5);
+    final newPosition =
+        progressBarStatus.value.current - const Duration(seconds: 5);
     seek(newPosition.isNegative ? Duration.zero : newPosition);
   }
 
@@ -957,7 +973,7 @@ class PlayerController extends GetxController
           isLyricsLoading.value = false;
           return;
         }
-        
+
         // --- YouTube Fallback Commented Out ---
         /*
         final related = await _musicServices.getWatchPlaylist(
@@ -970,7 +986,7 @@ class PlayerController extends GetxController
           lyrics.value = {"synced": "", "plainLyrics": "NA"};
         }
         */
-        
+
         // If not found in lrclib, just set to NA
         lyrics.value = {"synced": "", "plainLyrics": "NA"};
       } catch (e) {
@@ -985,13 +1001,14 @@ class PlayerController extends GetxController
     try {
       final Map<String, dynamic>? lyricsR =
           await SyncedLyricsService.getSyncedLyrics(
-              currentSong.value!, progressBarStatus.value.total.inSeconds, forceReload: true);
+              currentSong.value!, progressBarStatus.value.total.inSeconds,
+              forceReload: true);
       if (lyricsR != null) {
         lyrics.value = lyricsR;
         isLyricsLoading.value = false;
         return;
       }
-      
+
       // --- YouTube Fallback Commented Out ---
       /*
       final related = await _musicServices.getWatchPlaylist(
@@ -1004,7 +1021,7 @@ class PlayerController extends GetxController
         lyrics.value = {"synced": "", "plainLyrics": "NA"};
       }
       */
-      
+
       // If not found in lrclib, just set to NA
       lyrics.value = {"synced": "", "plainLyrics": "NA"};
     } catch (e) {
@@ -1029,14 +1046,14 @@ class PlayerController extends GetxController
         isLyricsLoading.value = true;
         File file = File(result.files.single.path!);
         String fileContent = await file.readAsString();
-        
+
         bool hasTimestamps = fileContent.contains(RegExp(r'\[\d+:\d+\.\d+\]'));
-        
+
         lyrics.value = {
           "synced": hasTimestamps ? fileContent : "",
           "plainLyrics": hasTimestamps ? "" : fileContent
         };
-        lyricsMode.value = hasTimestamps ? 0 : 1; 
+        lyricsMode.value = hasTimestamps ? 0 : 1;
       }
     } catch (e) {
       printERROR(e);
