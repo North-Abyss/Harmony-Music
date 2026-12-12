@@ -15,6 +15,8 @@ import '../../services/downloader.dart';
 import '../screens/Playlist/playlist_screen_controller.dart';
 import '../widgets/snackbar.dart';
 import '/services/synced_lyrics_service.dart';
+import '/services/lyrics_provider.dart';
+import '/services/lyrics_translation_service.dart';
 import '/ui/screens/Settings/settings_screen_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../services/windows_audio_service.dart';
@@ -1011,7 +1013,12 @@ class PlayerController extends GetxController
     isLyricsLoading.value = false;
   }
 
-  Future<void> translateLyrics() async {
+  /// Imports a local `.lrc`/`.txt` file as the current lyrics.
+  ///
+  /// WHAT: Lets users supply their own lyrics file when no provider has a match.
+  /// WHY: This method was previously (incorrectly) named `translateLyrics`
+  /// even though it never translated anything.
+  Future<void> importLocalLyrics() async {
     try {
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -1035,6 +1042,56 @@ class PlayerController extends GetxController
       printERROR(e);
     }
     isLyricsLoading.value = false;
+  }
+
+  /// Translates the current lyrics to English (opt-in, cached locally).
+  ///
+  /// WHAT: Sends the current lyric text to the configured translation provider
+  /// only when the user explicitly taps the translate action, then keeps the
+  /// original timestamps for synced lyrics.
+  /// WHY: Lyrics are copyrighted; translation must never happen implicitly on
+  /// song change, and users need English versions of foreign-language songs.
+  Future<void> translateLyricsToEnglish() async {
+    final song = currentSong.value;
+    if (song == null) return;
+    final current = Map<String, dynamic>.from(lyrics);
+    final sourceText = (current["synced"] as String? ?? '').isNotEmpty
+        ? current["synced"] as String
+        : (current["plainLyrics"] as String? ?? '');
+    if (sourceText.trim().isEmpty || sourceText.trim() == 'NA') return;
+
+    isLyricsLoading.value = true;
+    try {
+      final translated = await LyricsTranslationService.instance
+          .translateLyrics(sourceText, songId: song.id);
+      if (translated != null && translated.isNotEmpty) {
+        final isSynced = RegExp(r'\[\d{1,2}:\d{2}').hasMatch(sourceText);
+        lyrics.value = isSynced
+            ? {
+                "synced": translated,
+                "plainLyrics": current["plainLyrics"] ?? ''
+              }
+            : {"synced": '', "plainLyrics": translated};
+        lyricsMode.value = isSynced ? 0 : 1;
+      }
+    } catch (error) {
+      printERROR(error);
+      if (Get.context != null) {
+        ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
+          Get.context!,
+          "Translation failed: $error",
+          size: SanckBarSize.BIG,
+        ));
+      }
+    } finally {
+      isLyricsLoading.value = false;
+    }
+  }
+
+  /// Selects the lyrics provider and refreshes the current track.
+  void setLyricsProvider(String providerId) {
+    LyricsService.instance.setProvider(providerId);
+    reloadLyrics();
   }
 
   void changeLyricsMode(int? val) {

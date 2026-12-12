@@ -570,8 +570,7 @@ class SettingsScreen extends StatelessWidget {
                       settingsController.setDownloadLocation();
                     },
                   ),
-                  if (GetPlatform.isAndroid)
-                    ListTile(
+                  ListTile(
                       contentPadding: const EdgeInsets.only(left: 5, right: 10),
                       title: Text("exportDowloadedFiles".tr),
                       subtitle: Text(
@@ -585,8 +584,7 @@ class SettingsScreen extends StatelessWidget {
                       ).whenComplete(
                           () => Get.delete<ExportFileDialogController>()),
                     ),
-                  if (GetPlatform.isAndroid)
-                    ListTile(
+                  ListTile(
                       contentPadding:
                           const EdgeInsets.only(left: 5, right: 10, top: 0),
                       title: Text("exportedFileLocation".tr),

@@ -9,7 +9,6 @@
 .history
 .svn/
 migrate_working_dir/
-tmp/
 
 # IntelliJ related
 *.iml
@@ -70,4 +69,23 @@ settings.json
 android/app/.cxx/Debug/*
 
 /android/app/.cxx
+
+# Developer workspace: track scaffolding only, ignore scratch contents
+workspace/*
+!workspace/README.md
+!workspace/archive/
+workspace/archive/*
+!workspace/archive/.gitkeep
+!workspace/audit/
+workspace/audit/*
+!workspace/audit/.gitkeep
+!workspace/docs/
+workspace/docs/*
+!workspace/docs/.gitkeep
+!workspace/repos/
+workspace/repos/*
+!workspace/repos/.gitkeep
+!workspace/tmp/
+workspace/tmp/*
+!workspace/tmp/.gitkeep
 

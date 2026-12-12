@@ -41,8 +41,31 @@ class LyricsSwitch extends StatelessWidget {
                     color: Colors.white,
                     tooltip: "Reload Lyrics",
                   ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.source),
+                    color: Theme.of(context).colorScheme.surface,
+                    tooltip: "Select lyrics source",
+                    onSelected: playerController.setLyricsProvider,
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: 'lrclib',
+                        child: Text('LRCLib (synced + plain)'),
+                      ),
+                      PopupMenuItem(
+                        value: 'lyricsovh',
+                        child: Text('lyrics.ovh (plain only)'),
+                      ),
+                    ],
+                  ),
                   IconButton(
-                    onPressed: () => playerController.translateLyrics(),
+                    onPressed: () => playerController.translateLyricsToEnglish(),
+                    icon: const Icon(Icons.translate),
+                    color: Colors.white,
+                    tooltip:
+                        "Translate to English (LibreTranslate, sends lyrics to the selected server)",
+                  ),
+                  IconButton(
+                    onPressed: () => playerController.importLocalLyrics(),
                     icon: const Icon(Icons.file_upload),
                     color: Colors.white,
                     tooltip: "Pick Local Lyrics",

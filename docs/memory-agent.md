@@ -3,13 +3,13 @@
 This document acts as the primary Agent Database and Context Memory for AI agents assisting with the **Harmony Music** project. It preserves architectural decisions, project structure, and overarching project goals. 
 
 > **CRITICAL INSTRUCTION FOR AGENTS:**
-> **PRIORITIZE `issues.md`**: `issues.md` is the **absolute source of truth** for ongoing tasks, feature priorities, and bugs. ALWAYS check `issues.md` before starting work to understand current priorities.
+> **PRIORITIZE [issues.md](issues.md)**: `docs/issues.md` is the **absolute source of truth** for ongoing tasks, feature priorities, and bugs. ALWAYS check it before starting work to understand current priorities.
 
 ## Project Context
 - **Name**: Harmony Music
 - **Dart Package Name**: `harmonymusic`
 - **App ID / Bundle Identifier**: `com.northabyss.harmonymusic`
-- **Version**: 1.13.0
+- **Version**: 1.13.4 (also recorded in the root `VERSION` file)
 - **Forked From**: [northabyss/Harmony-Music](https://github.com/northabyss/Harmony-Music)
 - **Maintained By**: [North-Abyss/Harmony-Music](https://github.com/North-Abyss/Harmony-Music)
 - **Goal**: Develop and actively maintain the Harmony Music cross-platform music streaming app, adding new features and fixing legacy bugs.
@@ -24,7 +24,7 @@ This document acts as the primary Agent Database and Context Memory for AI agent
 
 ## Release Guidelines
 - **Update version**: Update the version number in `pubspec.yaml` and any relevant version files before making a new release.
-- **Update Logs**: Update both `CHANGELOG.md` and `release-notes.md` with the new changes before triggering a release.
+- **Update Logs**: Update both `docs/CHANGELOG.md` and `docs/release-notes.md` with the new changes before triggering a release.
 - **Use Single script**: Run `bash git-sync.sh` or `./git-sync.sh`. This script will automatically sync with upstream, prompt for necessary checks, and create/push tags to trigger deployments.
 
 ## Project Structure
@@ -53,10 +53,16 @@ This document acts as the primary Agent Database and Context Memory for AI agent
 │   │   ├── utils/           # UI utilities and ThemeController
 │   │   └── widgets/         # Reusable widgets and bottom sheets
 │   └── utils/               # General helpers, localization, and formatters
+├── AGENTS.md                # Generic engineering rules for AI agents (no private template rules)
+├── VERSION                  # Single source of truth for the app version
+├── run.sh                   # Simple local runner (test / analyze / build / clean)
+├── git-sync.sh              # Custom Bash script for deployment & tagging
 ├── action.yml               # Custom Docker-based GitHub action for APK builds
-├── distribute_options.yaml  # (Deprecated) Old config for flutter_distributor
 ├── jnigen.yaml              # JNI bindings configuration for native Android C/C++ bridges
-└── git-sync.sh              # Custom Bash script for deployment & tagging
+├── config/                  # Tool configuration (distribute_options.yaml, etc.)
+├── docs/                    # Project docs: CHANGELOG, issues, release notes, this memory file
+├── scripts/                 # Local helper scripts
+└── workspace/               # Git-ignored developer scratchpad (plans, logs, research)
 ```
 
 ## App Store Metadata & Packaging

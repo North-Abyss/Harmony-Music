@@ -108,7 +108,7 @@ else
 fi
 
 if [[ "${trigger_release,,}" == "y" ]]; then
-    echo -e "${RED}WAIT! Have you updated pubspec.yaml, CHANGELOG.md, release-notes.md, and the in-app version string?${NC}"
+    echo -e "${RED}WAIT! Have you updated pubspec.yaml, docs/CHANGELOG.md, docs/release-notes.md, and the in-app version string?${NC}"
     read -p "Proceed with release? (y/n): " confirm_docs
     if [[ "${confirm_docs,,}" != "y" ]]; then
         echo -e "${BLUE}Release aborted. Please update documentation and version strings first.${NC}"
