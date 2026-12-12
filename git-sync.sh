@@ -55,6 +55,10 @@ echo -e "${BLUE}Starting git sync...${NC}"
 
 # 1. Branch Selection
 current_branch=$(git rev-parse --abbrev-ref HEAD)
+# Non-interactive runs (CI/automation) must not block on the branch prompt.
+if [[ -z "$TARGET_BRANCH" && ! -t 0 ]]; then
+    TARGET_BRANCH="$current_branch"
+fi
 if [[ -z "$TARGET_BRANCH" ]]; then
     echo -e "${YELLOW}Available local branches:${NC}"
     git branch --format="  %(refname:short)"
