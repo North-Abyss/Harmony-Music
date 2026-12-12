@@ -72,6 +72,24 @@ graph TD
 ```
 
 
+# Repository Layout
+
+The root stays intentionally simple: app source (`lib/`), tests (`test/`),
+Flutter platform folders and a few entry-point files. Long-form notes live in
+[docs/](docs/README.md), tool configuration in [config/](config/), and local
+scratch/plans in the git-ignored `workspace/`.
+
+| Path | Purpose |
+| --- | --- |
+| `AGENTS.md` | Generic engineering rules for contributors and AI agents |
+| `run.sh` | Local runner: `./run.sh --test`, `--analyze`, `--build <target>` |
+| `git-sync.sh` | Commit and release helper |
+| `TODO.md` | Active roadmap |
+| `docs/` | CHANGELOG, known issues, release notes, architecture memory |
+| `workspace/` | Git-ignored plans, change records and research |
+| `config/` | Tool configuration |
+| `scripts/` | Small helper scripts |
+
 # Download
 * Pleass choose one source for android apk. you won't be able to update from cross build apk source.
 

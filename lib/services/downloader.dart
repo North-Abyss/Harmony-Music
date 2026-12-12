@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
@@ -12,6 +11,7 @@ import 'package:hive/hive.dart';
 import '../ui/screens/Album/album_screen_controller.dart';
 import '../ui/screens/Playlist/playlist_screen_controller.dart';
 import '/services/stream_service.dart';
+import '/services/downloader_io.dart';
 import '../ui/widgets/snackbar.dart';
 import '/services/permission_service.dart';
 import '../ui/screens/Settings/settings_screen_controller.dart';
@@ -19,10 +19,10 @@ import '/utils/helper.dart';
 import '/models/media_Item_builder.dart';
 import '../ui/screens/Library/library_controller.dart';
 import 'music_service.dart';
-//import '../models/thumbnail.dart' as th;
 
 class Downloader extends GetxService {
   final _dio = Dio();
+  final _fileDownloader = SongFileDownloader();
   MediaItem? currentSong;
   RxMap<String, List<MediaItem>> playlistQueue =
       <String, List<MediaItem>>{}.obs;
@@ -32,6 +32,15 @@ class Downloader extends GetxService {
   final isJobRunning = false.obs;
 
   RxList<MediaItem> songQueue = <MediaItem>[].obs;
+
+  /// True when [song] is the song currently being written.
+  ///
+  /// WHAT: Compares by media id, not by object identity.
+  /// WHY: The playing song and the queued song are different `MediaItem`
+  /// instances even when they refer to the same track, which made the
+  /// progress indicator disappear while downloading the current song.
+  bool isCurrentSong(MediaItem? song) =>
+      song != null && currentSong?.id == song.id;
 
   Future<bool> checkPermissionNDir() async {
     final settingsScreenController = Get.find<SettingsScreenController>();
@@ -56,7 +65,8 @@ class Downloader extends GetxService {
 
     // for toggle between downloading request & cancelling
     if (playlistQueue.containsKey(playlistId)) {
-      songQueue.removeWhere((element) => songList.contains(element));
+      songQueue.removeWhere(
+          (element) => songList.any((song) => song.id == element.id));
       playlistQueue.remove(playlistId);
       return;
     }
@@ -73,8 +83,8 @@ class Downloader extends GetxService {
     if (!(await checkPermissionNDir())) return;
     if (songList != null) {
       songQueue.addAll(songList);
-    } else {
-      songQueue.add(song!);
+    } else if (song != null) {
+      songQueue.add(song);
     }
     if (isJobRunning.isFalse) {
       await triggerDownloadingJob();
@@ -98,7 +108,7 @@ class Downloader extends GetxService {
                     tag: Key(playlistId).hashCode.toString())
                 .isDownloaded
                 .value = true;
-          } 
+          }
           // in case of album
           else if (Get.isRegistered<AlbumScreenController>(
                   tag: Key(playlistId).hashCode.toString()) &&
@@ -141,49 +151,44 @@ class Downloader extends GetxService {
         songDownloadingProgress.value = 0;
         await writeFileStream(song);
       }
-      songQueue.remove(song);
+      // Identity-based removal silently failed for MediaItems rebuilt from
+      // Hive/player state; remove by id instead.
+      songQueue.removeWhere((queued) => queued.id == song.id);
       //for playlist downloading counter update
       if (isPlaylist) {
-        playlistDownloadingProgress.value = jobSongList.indexOf(song) + 1;
+        playlistDownloadingProgress.value =
+            jobSongList.indexWhere((item) => item.id == song.id) + 1;
       }
     }
   }
 
+  /// Downloads [song] to the configured folder and registers it in Hive.
+  ///
+  /// WHAT: Fetches a stream, reuses its headers, writes to a `.part` file,
+  /// renames on success and embeds metadata, with progress and typed errors.
+  /// WHY: A bare `Range: bytes=0-$totalBytes` header and missing YouTube
+  /// headers made mobile downloads fail; a partial file could otherwise be
+  /// registered as a completed download.
   Future<void> writeFileStream(MediaItem song) async {
-    Completer<void> complete = Completer();
-
     final settingsScreenController = Get.find<SettingsScreenController>();
     final downloadingFormat = settingsScreenController.downloadingFormat.string;
 
     final playerResponse = await StreamProvider.fetch(song.id);
-    // if (!playerResponse.playable) {
-    //   printINFO("Network error! Check your network connection.");
-    //   ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
-    //       Get.context!, playerResponse.statusMSG,
-    //       size: SanckBarSize.BIG,
-    //       duration: const Duration(seconds: 2),
-    //       top: !GetPlatform.isDesktop));
-    //   complete.complete();
-    //   return complete.future;
-    // }
-
     if (!playerResponse.playable) {
-      ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
-          Get.context!,
-          playerResponse.statusMSG == "networkError"
-              ? playerResponse.statusMSG.tr
-              : playerResponse.statusMSG,
-          size: SanckBarSize.BIG,
-          duration: const Duration(seconds: 2),
-          top: !GetPlatform.isDesktop));
+      _showError(playerResponse.statusMSG == "networkError"
+          ? "networkError".tr
+          : playerResponse.statusMSG);
       printINFO("Requested song is not downloadable. You may try again");
-      complete.complete();
-      return complete.future;
+      return;
     }
 
-    Audio requiredAudioStream = downloadingFormat == "opus"
-        ? playerResponse.highestBitrateOpusAudio!
-        : playerResponse.highestBitrateMp4aAudio!;
+    final Audio? requiredAudioStream = downloadingFormat == "opus"
+        ? playerResponse.highestBitrateOpusAudio
+        : playerResponse.highestBitrateMp4aAudio;
+    if (requiredAudioStream == null) {
+      _showError("downloadError3".tr);
+      return;
+    }
 
     final dirPath = settingsScreenController.downloadLocationPath.string;
     final actualDownformat =
@@ -192,96 +197,113 @@ class Downloader extends GetxService {
         RegExp(r'Container.|\/|\\|\"|\<|\>|\*|\?|\:|\!|\[|\]|\¡|\||\%');
     final songTitle = "${song.title.trim()} (${song.artist?.trim()})"
         .replaceAll(invalidChar, "");
-    String filePath = "$dirPath/$songTitle.$actualDownformat";
+    final filePath = "$dirPath/$songTitle.$actualDownformat";
+    final partialPath = "$filePath.part";
     printINFO("Downloading filePath: $filePath");
-    final totalBytes = requiredAudioStream.size;
 
-    _dio.download(
-        requiredAudioStream.url,
-        options: Options(headers: {"Range": 'bytes=0-$totalBytes'}),
-        filePath, onReceiveProgress: (count, total) {
-      if (total <= 0) return;
-      songDownloadingProgress.value = ((count / total) * 100).toInt();
-    }).then(
-      (value) async {
-        printINFO(value.data);
+    try {
+      final partialFile = File(partialPath);
+      if (await partialFile.exists()) await partialFile.delete();
 
-        String? year;
-        try {
-          if (song.extras?['year'] != null) {
-            year = song.extras?['year'];
-          } else {
-            if (song.album != null) {
-              final musicServ = Get.find<MusicServices>();
-              year = await musicServ.getSongYear(song.id);
-            }
-          }
-        } catch (_) {}
+      // Reuse the exact headers the player uses for this stream URL. YouTube
+      // stream hosts reject requests with a mismatched User-Agent/Referer.
+      final headers = <String, String>{
+        ...?playerResponse.streamHeaders,
+      };
 
-        // Save Thumbnail
-        try {
-          final thumbnailPath =
-              "${settingsScreenController.supportDirPath}/thumbnails/${song.id}.png";
-          await _dio.downloadUri(song.artUri!, thumbnailPath);
-          // ignore: empty_catches
-        } catch (e) {}
+      await _fileDownloader.download(
+        url: requiredAudioStream.url,
+        destinationPath: partialPath,
+        headers: headers,
+        onProgress: (count, total) {
+          if (total <= 0) return;
+          songDownloadingProgress.value = ((count / total) * 100).toInt();
+        },
+      );
 
-        song.extras?['url'] = filePath;
-        final songJson = MediaItemBuilder.toJson(song);
-        final streamInfoJson = requiredAudioStream.toJson();
-        streamInfoJson['url'] = filePath;
-        // [playbility status, info map]
-        songJson["streamInfo"] = [true, streamInfoJson];
+      await partialFile.rename(filePath);
+      songDownloadingProgress.value = 100;
 
-        Hive.box("SongDownloads").put(song.id, songJson);
-        Get.find<LibrarySongsController>().librarySongsList.add(song);
-        printINFO("Downloaded successfully");
-
-        final trackDetails = (song.extras?['trackDetails'])?.split("/");
-        final int? trackNumber = int.tryParse(trackDetails?[0] ?? "");
-        final int? totalTracks = int.tryParse(trackDetails?[1] ?? "");
-
-        try {
-          /// Reverted -- Removed AudioTags as using this package, app is flagged as TROJ_GEN.R002V01K623 by TrendMicro-HouseCall
-          final imageUrl = song.artUri!.toString();
-          Tag tag = Tag(
-              title: song.title,
-              trackArtist: song.artist,
-              album: song.album,
-              year: int.tryParse(year ?? ""),
-              trackNumber: trackNumber,
-              trackTotal: totalTracks,
-              albumArtist: song.artist,
-              genre: song.genre,
-              pictures: [
-                Picture(
-                    bytes: (await NetworkAssetBundle(Uri.parse((imageUrl)))
-                            .load(imageUrl))
-                        .buffer
-                        .asUint8List(),
-                    mimeType: MimeType.png,
-                    pictureType: PictureType.coverFront)
-              ]);
-
-          await AudioTags.write(filePath, tag);
-        } catch (e) {
-          printERROR("$e");
+      String? year;
+      try {
+        if (song.extras?['year'] != null) {
+          year = song.extras?['year'];
+        } else if (song.album != null) {
+          final musicServ = Get.find<MusicServices>();
+          year = await musicServ.getSongYear(song.id);
         }
-        complete.complete();
-      },
-    ).onError(
-      (error, stackTrace) {
-        ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
-            Get.context!, "downloadError3".tr,
-            size: SanckBarSize.BIG,
-            duration: const Duration(seconds: 2),
-            top: !GetPlatform.isDesktop));
-        printINFO(
-            "Downloading failed due to network/stream error! Please try again");
-        complete.complete();
-      },
-    );
+      } catch (_) {}
 
-    return complete.future;
+      // Save thumbnail
+      try {
+        final thumbnailPath =
+            "${settingsScreenController.supportDirPath}/thumbnails/${song.id}.png";
+        await _dio.downloadUri(song.artUri!, thumbnailPath);
+      } catch (_) {}
+
+      song.extras?['url'] = filePath;
+      final songJson = MediaItemBuilder.toJson(song);
+      final streamInfoJson = requiredAudioStream.toJson();
+      streamInfoJson['url'] = filePath;
+      // [playability status, info map]
+      songJson["streamInfo"] = [true, streamInfoJson];
+
+      await Hive.box("SongDownloads").put(song.id, songJson);
+      Get.find<LibrarySongsController>().librarySongsList.add(song);
+
+      await _writeTags(song, filePath, year);
+      printINFO("Downloaded successfully");
+    } catch (error) {
+      // Clean up a failed partial download so it is never registered.
+      try {
+        final partialFile = File(partialPath);
+        if (await partialFile.exists()) await partialFile.delete();
+      } catch (_) {}
+      _showError("downloadError3".tr);
+      printERROR("Downloading failed: $error");
+    }
+  }
+
+  Future<void> _writeTags(MediaItem song, String filePath, String? year) async {
+    try {
+      final trackDetails = (song.extras?['trackDetails'])?.split("/");
+      final int? trackNumber = int.tryParse(trackDetails?[0] ?? "");
+      final int? totalTracks = int.tryParse(trackDetails?[1] ?? "");
+      final imageUrl = song.artUri!.toString();
+      final tag = Tag(
+        title: song.title,
+        trackArtist: song.artist,
+        album: song.album,
+        year: int.tryParse(year ?? ""),
+        trackNumber: trackNumber,
+        trackTotal: totalTracks,
+        albumArtist: song.artist,
+        genre: song.genre,
+        pictures: [
+          Picture(
+            bytes:
+                (await NetworkAssetBundle(Uri.parse(imageUrl)).load(imageUrl))
+                    .buffer
+                    .asUint8List(),
+            mimeType: MimeType.png,
+            pictureType: PictureType.coverFront,
+          )
+        ],
+      );
+      await AudioTags.write(filePath, tag);
+    } catch (error) {
+      printERROR("Could not write tags: $error");
+    }
+  }
+
+  void _showError(String message) {
+    if (Get.context == null) return;
+    ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
+      Get.context!,
+      message,
+      size: SanckBarSize.BIG,
+      duration: const Duration(seconds: 2),
+      top: !GetPlatform.isDesktop,
+    ));
   }
 }

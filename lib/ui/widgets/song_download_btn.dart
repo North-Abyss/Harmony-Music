@@ -6,7 +6,6 @@ import 'package:harmonymusic/ui/player/player_controller.dart';
 import 'package:hive/hive.dart';
 
 import 'loader.dart';
-import 'snackbar.dart';
 
 class SongDownloadButton extends StatelessWidget {
   const SongDownloadButton(
@@ -26,9 +25,10 @@ class SongDownloadButton extends StatelessWidget {
       final song =
           calledFromPlayer ? playerController.currentSong.value : song_;
       if (song == null && calledFromPlayer) return const SizedBox.shrink();
-      final isDownloadingDone = (downloader.songQueue.contains(song) &&
-          downloader.currentSong == song &&
-          downloader.songDownloadingProgress.value == 100);
+      final isDownloadingDone =
+          (downloader.songQueue.any((queued) => queued.id == song?.id) &&
+              downloader.isCurrentSong(song) &&
+              downloader.songDownloadingProgress.value == 100);
       if (isDownloadingDoneCallback != null) {
         isDownloadingDoneCallback!(isDownloadingDone);
       }
@@ -39,9 +39,9 @@ class SongDownloadButton extends StatelessWidget {
               Icons.download_done,
               color: Theme.of(context).textTheme.titleMedium!.color,
             )
-          : downloader.songQueue.contains(song) &&
+          : downloader.songQueue.any((queued) => queued.id == song.id) &&
                   downloader.isJobRunning.isTrue &&
-                  downloader.currentSong == song
+                  downloader.isCurrentSong(song)
               ? Obx(() => Stack(
                     alignment: Alignment.center,
                     children: [
@@ -63,26 +63,16 @@ class SongDownloadButton extends StatelessWidget {
                       )
                     ],
                   ))
-              : downloader.songQueue.contains(song)
+              : downloader.songQueue.any((queued) => queued.id == song.id)
                   ? const LoadingIndicator()
                   : IconButton(
                       icon: Icon(
                         Icons.download,
                         color: Theme.of(context).textTheme.titleMedium!.color,
                       ),
-                      onPressed: () {
-                        (Hive.openBox("SongsCache").then((box) {
-                          if (box.containsKey(song.id)) {
-                            if (!context.mounted) return;
-                            Navigator.of(context).pop();
-                            ScaffoldMessenger.of(context).showSnackBar(snackbar(
-                                context, "songAlreadyOfflineAlert".tr,
-                                size: SanckBarSize.BIG));
-                          } else {
-                            downloader.download(song);
-                          }
-                        }));
-                      },
+                      // A song in the streaming cache (including the one being
+                      // played) can now be promoted to a permanent download.
+                      onPressed: () => downloader.download(song),
                     );
     });
   }

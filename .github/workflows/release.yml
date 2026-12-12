@@ -223,5 +223,5 @@ jobs:
         with:
           files: release-assets/*
           draft: false
-          body_path: release-notes.md
+          body_path: docs/release-notes.md
           generate_release_notes: true

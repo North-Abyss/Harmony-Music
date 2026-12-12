@@ -1,0 +1,63 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:harmonymusic/services/downloader.dart';
+import 'package:harmonymusic/services/downloader_io.dart';
+
+void main() {
+  test(
+      'forwards stream headers, overwrites stale partial file and reports bytes',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final seenHeaders = <String, String>{};
+    server.listen((request) {
+      seenHeaders['user-agent'] = request.headers.value('user-agent') ?? '';
+      seenHeaders['referer'] = request.headers.value('referer') ?? '';
+      request.response.headers.contentType = ContentType.binary;
+      request.response.add(utf8.encode('audio-bytes'));
+      request.response.close();
+    });
+
+    final temp = await Directory.systemTemp.createTemp('hm_download_test_');
+    final path = '${temp.path}/song.m4a.part';
+    await File(path).writeAsString('stale partial data');
+
+    final progress = <int>[];
+    final result = await SongFileDownloader().download(
+      url: 'http://${server.address.host}:${server.port}/audio',
+      destinationPath: path,
+      headers: {
+        'User-Agent': 'TestAgent',
+        'Referer': 'https://www.youtube.com/',
+      },
+      onProgress: (count, total) => progress.add(count),
+    );
+
+    expect(result.bytes, utf8.encode('audio-bytes').length);
+    expect(await File(path).readAsString(), 'audio-bytes');
+    expect(seenHeaders['user-agent'], 'TestAgent');
+    expect(seenHeaders['referer'], 'https://www.youtube.com/');
+    expect(progress, isNotEmpty);
+
+    await server.close();
+    await temp.delete(recursive: true);
+  });
+
+  test('isCurrentSong compares by media id, not object identity', () {
+    final downloader = Downloader();
+    const playing =
+        MediaItem(id: 'same-id', title: 'A', album: 'Album', artist: 'Artist');
+    downloader.currentSong = playing;
+
+    const rebuilt =
+        MediaItem(id: 'same-id', title: 'A', album: 'Album', artist: 'Artist');
+    const other =
+        MediaItem(id: 'other-id', title: 'B', album: 'Album', artist: 'Artist');
+
+    expect(downloader.isCurrentSong(playing), isTrue);
+    expect(downloader.isCurrentSong(rebuilt), isTrue);
+    expect(downloader.isCurrentSong(other), isFalse);
+  });
+}
