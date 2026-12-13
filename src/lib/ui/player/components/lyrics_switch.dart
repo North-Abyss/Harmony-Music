@@ -78,7 +78,7 @@ class LyricsSwitch extends StatelessWidget {
                     icon: const Icon(Icons.translate),
                     color: Colors.white,
                     tooltip:
-                        "Translate to English (LibreTranslate, sends lyrics to the selected server)",
+                        "Translate to English (LibreTranslate, then MyMemory fallback; sends lyrics off-device)",
                   ),
                   IconButton(
                     onPressed: () => playerController.importLocalLyrics(),

@@ -67,6 +67,34 @@ void main() {
     await server.close();
   });
 
+  test('falls back to MyMemory when the primary provider fails', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({
+        'responseStatus': 200,
+        'responseData': {'translatedText': 'Fallback translation'},
+      }));
+      request.response.close();
+    });
+
+    final service = LyricsTranslationService(
+      providers: [
+        _ThrowingTranslationProvider(),
+        MyMemoryProvider(
+          endpoint: 'http://${server.address.host}:${server.port}/get',
+        ),
+      ],
+    );
+    final result = await service.translateLyrics(
+      'Hello',
+      songId: 'fallback-song',
+    );
+
+    expect(result, 'Fallback translation');
+    await server.close();
+  });
+
   test('translateLyrics caches result per song, provider and target', () async {
     const lyrics = '[00:01.00]Hello\nWorld';
     final first = LyricsTranslationService(

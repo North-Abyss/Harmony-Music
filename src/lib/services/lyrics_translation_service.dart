@@ -81,20 +81,91 @@ class LibreTranslateProvider implements TranslationProvider {
   }
 }
 
-/// Opt-in lyric translation with local caching.
+/// MyMemory public translation API — fallback when LibreTranslate mirrors fail.
+///
+/// WHAT: Translates each line via `GET /get?langpair=...` (500-byte per-query
+/// limit) and returns the lines in order.
+/// WHY: Several LibreTranslate mirrors now require an API key or are dead;
+/// MyMemory is free and keyless. It is only used after an explicit user action
+/// and every submitted segment is retained by the provider, so this remains
+/// an opt-in path with a visible provider name.
+class MyMemoryProvider implements TranslationProvider {
+  MyMemoryProvider({Dio? dio, this.endpoint = defaultEndpoint})
+      : _dio = dio ?? Dio();
+
+  final Dio _dio;
+  final String endpoint;
+  static const defaultEndpoint = 'https://api.mymemory.translated.net/get';
+
+  @override
+  String get id => 'mymemory';
+
+  @override
+  String get displayName => 'MyMemory';
+
+  @override
+  bool get sendsTextOffDevice => true;
+
+  @override
+  Future<List<String>> translateLines(
+    List<String> lines, {
+    required String source,
+    required String target,
+  }) async {
+    if (lines.isEmpty) return const [];
+    final langPair = '${source == 'auto' ? 'autodetect' : source}|$target';
+    final translated = <String>[];
+    for (final line in lines) {
+      try {
+        final response = await _dio.get(
+          endpoint,
+          queryParameters: {'q': line, 'langpair': langPair},
+          options: Options(
+            connectTimeout: const Duration(seconds: 10),
+            receiveTimeout: const Duration(seconds: 15),
+            validateStatus: (status) => status != null && status < 500,
+          ),
+        );
+        final data = response.data;
+        final responseData = data is Map ? data['responseData'] : null;
+        final text =
+            responseData is Map ? responseData['translatedText'] : null;
+        translated.add(text?.toString() ?? line);
+      } catch (_) {
+        translated.add(line);
+      }
+    }
+    return translated;
+  }
+}
+
+/// Opt-in lyric translation with local caching and provider fallback.
 ///
 /// WHAT: Parses LRC/plain lyrics, translates only the text lines (keeping
-/// timestamps intact) and caches the result per song/provider/language.
+/// timestamps intact), tries each provider in order and caches the result per
+/// song/provider/language.
 /// WHY: Users asked for English translation of songs whose lyrics exist in
 /// another language. Translation is deliberately a separate, explicit action —
 /// lyrics are copyrighted and this service may send them to a third party.
 class LyricsTranslationService {
-  LyricsTranslationService({TranslationProvider? provider, Dio? dio})
-      : provider = provider ?? LibreTranslateProvider(dio: dio);
+  LyricsTranslationService({
+    TranslationProvider? provider,
+    List<TranslationProvider>? providers,
+    Dio? dio,
+  }) : _providers = providers ??
+            (provider != null
+                ? [provider]
+                : [
+                    LibreTranslateProvider(dio: dio),
+                    MyMemoryProvider(dio: dio),
+                  ]);
 
   static final instance = LyricsTranslationService();
 
-  TranslationProvider provider;
+  final List<TranslationProvider> _providers;
+
+  List<TranslationProvider> get providers => List.unmodifiable(_providers);
+  TranslationProvider get provider => _providers.first;
   String targetLanguage = 'en';
 
   /// Rebuilds lyrics from a translated copy, preserving original timestamps.
@@ -130,11 +201,13 @@ class LyricsTranslationService {
     if (lyrics.trim().isEmpty || lyrics.trim() == 'NA') return null;
 
     final resolvedTarget = target ?? targetLanguage;
-    final cacheKey = '$songId|${provider.id}|$resolvedTarget';
     final box = await Hive.openBox('lyricsTranslations');
     try {
-      final cached = box.get(cacheKey);
-      if (cached is String && cached.isNotEmpty) return cached;
+      for (final candidate in _providers) {
+        final key = '$songId|${candidate.id}|$resolvedTarget';
+        final cached = box.get(key);
+        if (cached is String && cached.isNotEmpty) return cached;
+      }
 
       final lines = <String>[];
       for (final line in lyrics.split(RegExp(r'\r?\n'))) {
@@ -145,13 +218,29 @@ class LyricsTranslationService {
       }
       if (lines.isEmpty) return null;
 
-      final translated = await provider.translateLines(
-        lines,
-        source: 'auto',
-        target: resolvedTarget,
-      );
+      List<String>? translated;
+      TranslationProvider? used;
+      for (final candidate in _providers) {
+        try {
+          translated = await candidate.translateLines(
+            lines,
+            source: 'auto',
+            target: resolvedTarget,
+          );
+          if (translated.isNotEmpty) {
+            used = candidate;
+            break;
+          }
+        } catch (_) {
+          // Try the next provider. The UI reports only the final failure.
+        }
+      }
+      if (translated == null || used == null) {
+        throw StateError('All translation providers failed');
+      }
+
       final result = reassemble(lyrics, translated);
-      await box.put(cacheKey, result);
+      await box.put('$songId|${used.id}|$resolvedTarget', result);
       return result;
     } finally {
       if (box.isOpen) await box.close();

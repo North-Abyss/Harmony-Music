@@ -66,7 +66,8 @@ void main() {
           'trackName': 'First',
           'artistName': 'Artist',
           'albumName': 'Album',
-          'duration': 180,
+          // LRCLib returns the duration as a double in JSON.
+          'duration': 180.0,
           'syncedLyrics': '[00:01.00]Hello',
           'plainLyrics': 'Hello',
         },

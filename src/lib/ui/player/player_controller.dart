@@ -8,6 +8,7 @@ import '../navigator.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 
 import '../../models/playling_from.dart';
@@ -1094,11 +1095,15 @@ class PlayerController extends GetxController
         lyricsMode.value = isSynced ? 0 : 1;
       }
     } catch (error) {
-      printERROR(error);
+      final status = error is DioException ? error.response?.statusCode : null;
+      final details = error is DioException
+          ? 'HTTP $status ${error.requestOptions.uri}'
+          : error.toString();
+      printERROR('Translation failed: $details');
       if (Get.context != null) {
         ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
           Get.context!,
-          "Translation failed: $error",
+          "Translation failed: $details",
           size: SanckBarSize.BIG,
         ));
       }

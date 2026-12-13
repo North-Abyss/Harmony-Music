@@ -176,7 +176,8 @@ class LrclibProvider implements LyricsProvider {
       trackName: data["trackName"] as String? ?? data["name"] as String?,
       artistName: data["artistName"] as String?,
       albumName: data["albumName"] as String?,
-      duration: data["duration"] as int?,
+      // LRCLib returns duration as a JSON number, which decodes to double.
+      duration: (data["duration"] as num?)?.round(),
     );
   }
 
