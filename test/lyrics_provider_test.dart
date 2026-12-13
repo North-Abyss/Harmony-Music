@@ -1,0 +1,72 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:harmonymusic/services/lyrics_provider.dart';
+
+void main() {
+  test('LyricsResult.isEmpty reflects both lyric fields', () {
+    expect(
+      LyricsResult(synced: '', plain: '   ', providerId: 'lrclib').isEmpty,
+      isTrue,
+    );
+    expect(
+      LyricsResult(synced: '[00:01.00]Hi', plain: '', providerId: 'lrclib')
+          .isEmpty,
+      isFalse,
+    );
+  });
+
+  test('LrclibProvider fetches synced lyrics and identifies the client',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    String? userAgent;
+    server.listen((request) async {
+      userAgent = request.headers.value('user-agent');
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api/get') {
+        request.response.write(jsonEncode({
+          'syncedLyrics': '[00:01.00]Hi',
+          'plainLyrics': 'Hi',
+          'language': 'en',
+        }));
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+        request.response.write(jsonEncode({'error': 'not found'}));
+      }
+      await request.response.close();
+    });
+
+    final provider = LrclibProvider(
+      baseUrl: 'http://${server.address.host}:${server.port}',
+    );
+    final result = await provider.fetch(const TrackQuery(
+      id: 'song-1',
+      title: 'Song',
+      artist: 'Artist',
+      durationSeconds: 180,
+    ));
+
+    expect(result, isNotNull);
+    expect(result!.providerId, 'lrclib');
+    expect(result.synced, '[00:01.00]Hi');
+    expect(result.plain, 'Hi');
+    expect(result.language, 'en');
+    expect(userAgent, LrclibProvider.userAgent);
+
+    await server.close();
+  });
+
+  test('LyricsService.setProvider reorders the provider chain', () {
+    final service = LyricsService(
+      providers: [LrclibProvider(), LyricsOvhProvider()],
+    );
+    expect(service.providerId, 'lrclib');
+    service.setProvider('lyricsovh');
+    expect(service.providerId, 'lyricsovh');
+    expect(service.providers.map((p) => p.id).toList(), [
+      'lyricsovh',
+      'lrclib',
+    ]);
+  });
+}
