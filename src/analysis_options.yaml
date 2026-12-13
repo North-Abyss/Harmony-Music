@@ -16,7 +16,7 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
-    - workspace/**
+    - ../workspace/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

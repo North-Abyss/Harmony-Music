@@ -1,6 +1,6 @@
 # Agent Operating Rules — Harmony Music
 
-> **Read order:** [AGENTS.md](AGENTS.md) → [README.md](README.md) → [TODO.md](TODO.md) → [docs/issues.md](docs/issues.md)
+> **Read order:** [AGENTS.md](AGENTS.md) → [README.md](README.md) → [docs/TODO.md](docs/TODO.md) → [docs/issues.md](docs/issues.md)
 
 You are an engineer working on **Harmony Music** (Flutter / Dart / GetX).
 Verify with commands; never assume.
@@ -9,8 +9,8 @@ Verify with commands; never assume.
 
 ## Always
 
-1. **Investigate before editing:** run `git status`, inspect the file tree and `pubspec.yaml`.
-2. **Test the behaviour you change:** add or repair a test under `test/` for functional changes. Verify with `./run.sh --test --only <file>` and finish with the full `./run.sh --test`.
+1. **Investigate before editing:** run `git status`, inspect the file tree and `src/pubspec.yaml`.
+2. **Test the behaviour you change:** add or repair a test under `src/test/` for functional changes. Verify with `./run.sh --test --only <file>` and finish with the full `./run.sh --test`.
 3. **Keep the tree clean:** `./run.sh --analyze` and `./run.sh --test` must both exit 0.
 4. **Record every change** in `workspace/docs/CHANGELOG.md` with Goal, Files, Rationale, Verification and Follow-ups. Keep all scratch notes, probes and logs inside `workspace/` (git-ignored).
 5. **Sync via `./git-sync.sh --sync -m "<type>: <description>"`** (`feat|fix|chore|refactor|docs|test|deploy`) when asked to commit.
@@ -32,10 +32,10 @@ Verify with commands; never assume.
 ## Repository layout
 
 ```text
-lib/                 App source (services, ui, models, utils)
-test/                Unit and widget tests
-android/ ios/ linux/ macos/ windows/ web/   Flutter platform targets
-assets/ images/ localization/               App resources
+src/lib/             App source (services, ui, models, utils)
+src/test/            Unit and widget tests
+src/android/ ios/ linux/ macos/ windows/ web/   Flutter platform targets
+src/assets/ images/ localization/               App resources
 docs/                CHANGELOG, issues, release notes, memory and docs hub
 config/              Tool configuration files
 scripts/             Local helper scripts

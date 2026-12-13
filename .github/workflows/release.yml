@@ -13,6 +13,9 @@ jobs:
   build-android:
     name: Build Android APKs
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -42,11 +45,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-builds
-          path: build/app/outputs/flutter-apk/*.apk
+          path: src/build/app/outputs/flutter-apk/*.apk
 
   build-linux:
     name: Build Linux Packages
     runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: src
     steps:
       - uses: actions/checkout@v4
       
@@ -87,9 +93,9 @@ jobs:
             exit 1
           fi
           cd "$RELEASE_DIR"
-          tar -czf "$GITHUB_WORKSPACE/dist/harmonymusic-linux.tar.gz" *
+          tar -czf "$GITHUB_WORKSPACE/src/dist/harmonymusic-linux.tar.gz" *
           
-          cd "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE/src"
           cp dist/*/linux-*/*.deb dist/ || true
           cp dist/*/linux-*/*.rpm dist/ || true
           cp dist/*/linux-*/*.AppImage dist/ || true
@@ -98,11 +104,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux-builds
-          path: dist/
+          path: src/dist/
 
   build-windows:
     name: Build Windows Exe
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src
     steps:
       - uses: actions/checkout@v4
       
@@ -144,7 +153,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-builds
-          path: dist/
+          path: src/dist/
 
   create-release:
     name: Create GitHub Release
