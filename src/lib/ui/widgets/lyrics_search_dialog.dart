@@ -62,6 +62,9 @@ class LyricsSearchDialog extends StatelessWidget {
                       if (result.albumName != null) result.albumName!,
                       result.providerId,
                       result.synced.trim().isEmpty ? "plain" : "synced",
+                      if (result.looksEnglish) "EN",
+                      if (result.providerId.startsWith('translated'))
+                        "translated",
                     ].join(" • ");
                     return ListTile(
                       title: Text(
@@ -70,6 +73,19 @@ class LyricsSearchDialog extends StatelessWidget {
                             'Unknown track',
                       ),
                       subtitle: Text(subtitle),
+                      trailing: result.providerId.startsWith('translated')
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.translate),
+                              tooltip: "Translate this match and add to list",
+                              onPressed: () async {
+                                await controller.applyLyricsResult(result);
+                                await controller.translateLyricsToEnglish();
+                                if (context.mounted) {
+                                  Navigator.of(context).pop();
+                                }
+                              },
+                            ),
                       onTap: () {
                         controller.applyLyricsResult(result);
                         Navigator.of(context).pop();

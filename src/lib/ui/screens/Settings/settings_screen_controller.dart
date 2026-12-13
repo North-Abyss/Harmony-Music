@@ -42,13 +42,14 @@ class SettingsScreenController extends GetxController {
   final exportLocationPath = "".obs;
   final downloadingFormat = "".obs;
   final autoDownloadFavoriteSongEnabled = false.obs;
+  final translationLanguage = "en".obs;
   final isTransitionAnimationDisabled = false.obs;
   final isBottomNavBarEnabled = false.obs;
   final backgroundPlayEnabled = true.obs;
   final keepScreenAwake = false.obs;
   final restorePlaybackSession = false.obs;
   final cacheHomeScreenData = true.obs;
-  final currentVersion = "V1.13.4";
+  final currentVersion = "V1.13.5";
 
   @override
   void onInit() {
@@ -139,6 +140,7 @@ class SettingsScreenController extends GetxController {
     }
     autoDownloadFavoriteSongEnabled.value =
         setBox.get("autoDownloadFavoriteSongEnabled") ?? false;
+    translationLanguage.value = setBox.get("lyricsTranslationLanguage") ?? "en";
   }
 
   void setAppLanguage(String? val) {
@@ -189,6 +191,11 @@ class SettingsScreenController extends GetxController {
   void toggleSlidableAction(bool val) {
     setBox.put("slidableActionEnabled", val);
     slidableActionEnabled.value = val;
+  }
+
+  void setTranslationLanguage(String code) {
+    setBox.put("lyricsTranslationLanguage", code);
+    translationLanguage.value = code;
   }
 
   void changeDownloadingFormat(String? val) {

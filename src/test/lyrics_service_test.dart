@@ -73,6 +73,31 @@ void main() {
     expect(fallback.calls, 1);
   });
 
+  test('searchLyrics includes cached translated variants and caps at 10',
+      () async {
+    final box = await Hive.openBox('lyrics');
+    for (var i = 0; i < 12; i++) {
+      await box.put('song-1_translated_$i', {
+        "synced": "",
+        "plainLyrics": "Translated $i",
+        "providerId": "translated_mymemory_en",
+        "language": "en",
+      });
+    }
+    await box.close();
+
+    final service = LyricsService(
+      providers: [_StubProvider(id: 'primary', result: null)],
+    );
+    final results = await service.searchLyrics(query, songId: 'song-1');
+
+    expect(results.length, 10);
+    expect(
+      results.every((r) => r.providerId == 'translated_mymemory_en'),
+      isTrue,
+    );
+  });
+
   test('forceReload bypasses the cached lyrics and re-queries providers',
       () async {
     var call = 0;
@@ -113,7 +138,10 @@ class _StubProvider implements LyricsProvider {
   String get displayName => id;
 
   @override
-  Future<List<LyricsResult>> search(TrackQuery query) async => const [];
+  Future<List<LyricsResult>> search(TrackQuery query,
+      {String? queryText}) async {
+    return const [];
+  }
 
   @override
   Future<LyricsResult?> fetch(TrackQuery query) async {

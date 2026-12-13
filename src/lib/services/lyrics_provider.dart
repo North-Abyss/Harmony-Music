@@ -56,6 +56,16 @@ class LyricsResult {
 
   bool get isEmpty => synced.trim().isEmpty && plain.trim().isEmpty;
 
+  /// True when the text looks like a Latin-script (often fan/English) version.
+  bool get looksEnglish {
+    final text = '$synced $plain';
+    final latin = RegExp(r'[A-Za-z]').allMatches(text).length;
+    final otherScripts = RegExp(
+      r'[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\u0400-\u04ff]',
+    ).allMatches(text).length;
+    return latin > 10 && latin > otherScripts;
+  }
+
   Map<String, dynamic> toMap() => {
         "synced": LyricsText.sanitize(synced),
         "plainLyrics": LyricsText.sanitize(plain),
@@ -75,7 +85,10 @@ abstract class LyricsProvider {
   Future<LyricsResult?> fetch(TrackQuery query);
 
   /// Returns every match found for [query] (LRCLib returns up to 20).
-  Future<List<LyricsResult>> search(TrackQuery query) async => const [];
+  Future<List<LyricsResult>> search(TrackQuery query,
+      {String? queryText}) async {
+    return const [];
+  }
 }
 
 /// LRCLib — MIT-licensed, keyless, plain + synced (LRC) lyrics.
@@ -92,7 +105,7 @@ class LrclibProvider implements LyricsProvider {
   final String baseUrl;
 
   static const userAgent =
-      'HarmonyMusic/1.13.4 (+https://github.com/North-Abyss/Harmony-Music)';
+      'HarmonyMusic/1.13.5 (+https://github.com/North-Abyss/Harmony-Music)';
 
   @override
   String get id => 'lrclib';
@@ -136,11 +149,12 @@ class LrclibProvider implements LyricsProvider {
   /// WHY: Fuzzy matches are often wrong; listing all results in-app avoids
   /// opening a website and lets users pick the correct lyrics themselves.
   @override
-  Future<List<LyricsResult>> search(TrackQuery query) async {
+  Future<List<LyricsResult>> search(TrackQuery query,
+      {String? queryText}) async {
     final uri = Uri.parse(baseUrl).replace(
       path: '/api/search',
       queryParameters: {
-        'q': '${query.title} ${query.artist ?? ''}'.trim(),
+        'q': queryText ?? '${query.title} ${query.artist ?? ''}'.trim(),
       },
     );
     try {
@@ -211,7 +225,10 @@ class LyricsOvhProvider implements LyricsProvider {
   String get displayName => 'lyrics.ovh';
 
   @override
-  Future<List<LyricsResult>> search(TrackQuery query) async => const [];
+  Future<List<LyricsResult>> search(TrackQuery query,
+      {String? queryText}) async {
+    return const [];
+  }
 
   @override
   Future<LyricsResult?> fetch(TrackQuery query) async {
@@ -298,32 +315,78 @@ class LyricsService {
     }
   }
 
-  /// Collects every match from every provider for in-app selection.
+  /// Fuzzy-searches every provider and returns the best 10 matches.
   ///
-  /// WHAT: Calls `search` on each provider, de-duplicates by provider/title/
-  /// artist and returns the full list (LRCLib can return up to 20 entries).
-  /// WHY: Users asked to see all search results in the app instead of opening
-  /// a lyrics website and guessing which result was used.
-  Future<List<LyricsResult>> searchLyrics(TrackQuery query) async {
+  /// WHAT: Tries several query variants (full title+artist, title only and a
+  /// romanized half when present), includes cached translated variants for
+  /// [songId], de-duplicates and caps the list at 10.
+  /// WHY: Fan translations and alternate scripts are often only found by a
+  /// different fuzzy query; users want the top matches plus any translation
+  /// they already generated, all inside the app.
+  Future<List<LyricsResult>> searchLyrics(
+    TrackQuery query, {
+    String? songId,
+  }) async {
+    final queries = <String>{
+      '${query.title} ${query.artist ?? ''}'.trim(),
+      query.title.trim(),
+    };
+    final halves = query.title.split(RegExp(r'\s*[-–—]\s*'));
+    if (halves.length > 1) {
+      queries.add(halves.first.trim());
+      queries.add(halves.last.trim());
+      queries.add('${halves.last.trim()} ${query.artist ?? ''}'.trim());
+    }
+    queries.removeWhere((text) => text.isEmpty);
+
     final matches = <LyricsResult>[];
-    for (final provider in _providers) {
-      try {
-        matches.addAll(await provider.search(query));
-      } on DioException catch (error) {
-        printERROR(
-            '${provider.id} search failed (${error.response?.statusCode})');
+    for (final text in queries) {
+      for (final provider in _providers) {
+        try {
+          matches.addAll(await provider.search(query, queryText: text));
+        } on DioException catch (error) {
+          printERROR(
+              '${provider.id} search failed (${error.response?.statusCode})');
+        }
       }
     }
+
+    if (songId != null) {
+      final box = await Hive.openBox('lyrics');
+      try {
+        for (final key in box.keys) {
+          if (key is String && key.startsWith('${songId}_')) {
+            final cached = box.get(key);
+            if (cached is Map) matches.add(_resultFromMap(cached));
+          }
+        }
+      } finally {
+        if (box.isOpen) await box.close();
+      }
+    }
+
     final seen = <String>{};
     return matches
         .where(
           (result) => seen.add(
             '${result.providerId}|${result.trackName}|${result.artistName}|'
-            '${result.synced.length}|${result.plain.length}',
+            '${result.synced.hashCode}|${result.plain.hashCode}',
           ),
         )
+        .take(10)
         .toList(growable: false);
   }
+
+  LyricsResult _resultFromMap(Map data) => LyricsResult(
+        synced: data["synced"] as String? ?? '',
+        plain: data["plainLyrics"] as String? ?? '',
+        providerId: data["providerId"] as String? ?? providerId,
+        language: data["language"] as String?,
+        trackName: data["trackName"] as String?,
+        artistName: data["artistName"] as String?,
+        albumName: data["albumName"] as String?,
+        duration: (data["duration"] as num?)?.round(),
+      );
 
   /// Persists a user-selected match so it survives the next reload.
   Future<void> cacheLyrics(String songId, LyricsResult result) async {

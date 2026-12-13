@@ -102,6 +102,24 @@ void main() {
     await server.close();
   });
 
+  test('searchLyrics tries title, artist and romanized query variants',
+      () async {
+    final recorder = _RecordingProvider();
+    final service = LyricsService(providers: [recorder]);
+    await service.searchLyrics(const TrackQuery(
+      id: 'song-1',
+      title: 'おどるポンポコリン - Odoru Ponpokorin',
+      artist: 'Ado',
+    ));
+
+    expect(recorder.queries.length, greaterThanOrEqualTo(3));
+    expect(
+      recorder.queries.any((text) => text.contains('Odoru Ponpokorin')),
+      isTrue,
+    );
+    expect(recorder.queries.any((text) => text == 'おどるポンポコリン'), isTrue);
+  });
+
   test('LyricsService.setProvider reorders the provider chain', () {
     final service = LyricsService(
       providers: [LrclibProvider(), LyricsOvhProvider()],
@@ -114,4 +132,24 @@ void main() {
       'lrclib',
     ]);
   });
+}
+
+class _RecordingProvider implements LyricsProvider {
+  final queries = <String>[];
+
+  @override
+  String get id => 'recorder';
+
+  @override
+  String get displayName => 'Recorder';
+
+  @override
+  Future<List<LyricsResult>> search(TrackQuery query,
+      {String? queryText}) async {
+    queries.add(queryText ?? '');
+    return const [];
+  }
+
+  @override
+  Future<LyricsResult?> fetch(TrackQuery query) async => null;
 }

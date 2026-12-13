@@ -1,3 +1,12 @@
+# Harmony Music V1.13.5 🎵
+
+### 📝 Lyrics UX
+* **Fuzzy top-10 lyrics search** with multiple query variants (including romanized titles) and cached translated variants shown in one in-app list.
+* **Translate into the list:** translate any match, cache it per song/language, and switch between the original and translated lyrics with an OG/target toggle.
+* **Unified lyrics menu:** reload, search, choose source, import a local `.lrc`/`.txt`, and translate from one button — also available on the big player and in the song menu.
+* **Translation language setting:** choose English, Tamil, Spanish, French, German, Japanese, Hindi and more in Settings → Music & Playback.
+* **Robust translation fallback:** LibreTranslate with a keyless MyMemory fallback when public mirrors reject requests.
+
 # Harmony Music V1.13.4 🎵
 We are thrilled to release version 1.13.4, addressing the YouTube streaming 403 Forbidden bot challenges, restoring intelligent "Based on last interaction" Discover recommendations, and introducing play-success deferred caching!
 

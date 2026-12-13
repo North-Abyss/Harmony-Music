@@ -13,6 +13,7 @@ import '/utils/helper.dart';
 import '/services/piped_service.dart';
 import '/ui/widgets/sleep_timer_bottom_sheet.dart';
 import '/ui/widgets/qr_code_dialog.dart';
+import '/ui/widgets/lyrics_dialog.dart';
 import '/ui/player/player_controller.dart';
 import '../screens/Library/library_controller.dart';
 import '/ui/widgets/add_to_playlist.dart';
@@ -99,6 +100,15 @@ class SongInfoBottomSheet extends StatelessWidget {
               ),
             ),
             const Divider(),
+            ListTile(
+              visualDensity: const VisualDensity(vertical: -1),
+              leading: const Icon(Icons.subtitles),
+              title: const Text("Lyrics"),
+              onTap: () {
+                Navigator.of(context).pop();
+                Get.dialog(const LyricsDialog());
+              },
+            ),
             ListTile(
               visualDensity: const VisualDensity(vertical: -1),
               leading: const Icon(Icons.sensors),
@@ -313,8 +323,11 @@ class SongInfoBottomSheet extends StatelessWidget {
               title: const Text("Copy Link"),
               onTap: () {
                 Navigator.of(context).pop();
-                Clipboard.setData(ClipboardData(text: "https://youtube.com/watch?v=${song.id}"));
-                ScaffoldMessenger.of(context).showSnackBar(snackbar(context, "Link Copied!", size: SanckBarSize.MEDIUM));
+                Clipboard.setData(ClipboardData(
+                    text: "https://youtube.com/watch?v=${song.id}"));
+                ScaffoldMessenger.of(context).showSnackBar(snackbar(
+                    context, "Link Copied!",
+                    size: SanckBarSize.MEDIUM));
               },
             ),
             ListTile(
@@ -324,7 +337,8 @@ class SongInfoBottomSheet extends StatelessWidget {
               title: const Text("QR Code"),
               onTap: () {
                 Navigator.of(context).pop();
-                showQrCodeDialog(context, "https://youtube.com/watch?v=${song.id}", song.title);
+                showQrCodeDialog(context,
+                    "https://youtube.com/watch?v=${song.id}", song.title);
               },
             ),
           ],

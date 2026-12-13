@@ -64,6 +64,7 @@ Priority Work:
 * [x] Rename misleading `translateLyrics()` to `importLocalLyrics()`
 * [x] Handle songs with lyrics but no English translation (e.g. "Excuse Me Sir Charlie") via explicit translate button
 * [x] List all lyrics search matches in-app (LRCLib up to 20) with user selection and local caching
+* [x] v1.13.5: fuzzy top-10 lyrics search with translated variants, OG/EN toggle, unified lyrics menu, big-player controls, song-menu entry, translation-language setting
 * [x] Add `src/test/lyrics_translation_test.dart`
 * [x] Add `src/test/lyrics_service_test.dart` (provider fallback/cache/force-reload)
 * [x] CI pipeline runs analyze + 19 tests from `src/`

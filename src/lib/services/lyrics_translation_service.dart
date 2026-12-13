@@ -63,7 +63,7 @@ class LibreTranslateProvider implements TranslationProvider {
       endpoint.replaceFirst(RegExp(r'/?$'), '/translate'),
       data: body,
       options: Options(
-        headers: const {'User-Agent': 'HarmonyMusic/1.13.4'},
+        headers: const {'User-Agent': 'HarmonyMusic/1.13.5'},
         connectTimeout: const Duration(seconds: 10),
         receiveTimeout: const Duration(seconds: 20),
       ),
@@ -168,6 +168,9 @@ class LyricsTranslationService {
   TranslationProvider get provider => _providers.first;
   String targetLanguage = 'en';
 
+  /// Provider that produced the most recent translation (for cache keys/UI).
+  String? lastProviderId;
+
   /// Rebuilds lyrics from a translated copy, preserving original timestamps.
   ///
   /// WHAT: Pairs each non-empty lyric line with its translation and returns
@@ -238,6 +241,7 @@ class LyricsTranslationService {
       if (translated == null || used == null) {
         throw StateError('All translation providers failed');
       }
+      lastProviderId = used.id;
 
       final result = reassemble(lyrics, translated);
       await box.put('$songId|${used.id}|$resolvedTarget', result);

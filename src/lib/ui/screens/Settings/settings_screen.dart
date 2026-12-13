@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:harmonymusic/utils/helper.dart';
 import 'package:harmonymusic/utils/lang_mapping.dart';
+import 'package:harmonymusic/utils/translation_languages.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/common_dialog_widget.dart';
@@ -442,6 +443,58 @@ class SettingsScreen extends StatelessWidget {
                       () => CustSwitch(
                           value: settingsController.autoOpenPlayer.value,
                           onChanged: settingsController.toggleAutoOpenPlayer),
+                    ),
+                  ),
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.only(left: 5, right: 10, top: 0),
+                    title: const Text("Translate lyrics to"),
+                    subtitle: Obx(() => Text(
+                        translationLanguages[
+                                settingsController.translationLanguage.value] ??
+                            settingsController.translationLanguage.value,
+                        style: Theme.of(context).textTheme.bodyMedium)),
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (context) => CommonDialog(
+                        child: SizedBox(
+                          height: 420,
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Text(
+                                  "Translation language",
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                              ),
+                              Expanded(
+                                child: Obx(() => ListView(
+                                      children: translationLanguages.entries
+                                          .map(
+                                            (entry) => RadioListTile<String>(
+                                              title: Text(entry.value),
+                                              value: entry.key,
+                                              groupValue: settingsController
+                                                  .translationLanguage.value,
+                                              onChanged: (code) {
+                                                if (code != null) {
+                                                  settingsController
+                                                      .setTranslationLanguage(
+                                                          code);
+                                                }
+                                                Navigator.of(context).pop();
+                                              },
+                                            ),
+                                          )
+                                          .toList(),
+                                    )),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   if (!isDesktop)

@@ -1,25 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../screens/Settings/settings_screen_controller.dart';
 import '../../widgets/lyrics_search_dialog.dart';
 import '../player_controller.dart';
 
+/// Lyrics controls shared by the dialog and the big player screen.
 class LyricsSwitch extends StatelessWidget {
   const LyricsSwitch({super.key});
 
   @override
   Widget build(BuildContext context) {
     final PlayerController playerController = Get.find<PlayerController>();
+    final targetCode =
+        Get.find<SettingsScreenController>().translationLanguage.value;
+
+    Future<void> handleMenu(String choice) async {
+      switch (choice) {
+        case 'reload':
+          await playerController.reloadLyrics();
+          break;
+        case 'search':
+          await playerController.searchLyrics();
+          if (Get.context != null) {
+            Get.dialog(const LyricsSearchDialog());
+          }
+          break;
+        case 'local':
+          await playerController.importLocalLyrics();
+          break;
+        case 'translate':
+          await playerController.toggleTranslation();
+          break;
+        default:
+          playerController.setLyricsProvider(choice);
+      }
+    }
+
     return Obx(
       () => playerController.showLyricsflag.value
           ? Padding(
               padding: const EdgeInsets.only(bottom: 10.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  // Built-in Material 3 segmented control replaces the
-                  // unmaintained toggle_switch package (incompatible with
-                  // Flutter 3.50 constant evaluation).
+                  // Synced/plain display mode.
                   SegmentedButton<int>(
                     segments: [
                       ButtonSegment<int>(
@@ -38,53 +66,57 @@ class LyricsSwitch extends StatelessWidget {
                       playerController.changeLyricsMode(selection.first);
                     },
                   ),
-                  const SizedBox(width: 10),
-                  IconButton(
-                    onPressed: () => playerController.reloadLyrics(),
-                    icon: const Icon(Icons.refresh),
-                    color: Colors.white,
-                    tooltip: "Reload Lyrics",
-                  ),
-                  IconButton(
-                    onPressed: () async {
-                      await playerController.searchLyrics();
-                      if (Get.context != null) {
-                        Get.dialog(const LyricsSearchDialog());
-                      }
-                    },
-                    icon: const Icon(Icons.search),
-                    color: Colors.white,
-                    tooltip: "Search all lyrics results",
-                  ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.source),
-                    color: Theme.of(context).colorScheme.surface,
-                    tooltip: "Select lyrics source",
-                    onSelected: playerController.setLyricsProvider,
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
-                        value: 'lrclib',
-                        child: Text('LRCLib (synced + plain)'),
+                  // Original vs translated (first tap translates).
+                  SegmentedButton<bool>(
+                    segments: [
+                      const ButtonSegment<bool>(
+                        value: false,
+                        label: Text('OG'),
                       ),
-                      PopupMenuItem(
-                        value: 'lyricsovh',
-                        child: Text('lyrics.ovh (plain only)'),
+                      ButtonSegment<bool>(
+                        value: true,
+                        label: Text(targetCode.toUpperCase()),
                       ),
                     ],
+                    selected: <bool>{
+                      playerController.showTranslatedLyrics.value
+                    },
+                    onSelectionChanged: (selection) =>
+                        playerController.toggleTranslation(),
                   ),
-                  IconButton(
-                    onPressed: () =>
-                        playerController.translateLyricsToEnglish(),
-                    icon: const Icon(Icons.translate),
-                    color: Colors.white,
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert),
+                    color: Theme.of(context).colorScheme.surface,
                     tooltip:
-                        "Translate to English (LibreTranslate, then MyMemory fallback; sends lyrics off-device)",
-                  ),
-                  IconButton(
-                    onPressed: () => playerController.importLocalLyrics(),
-                    icon: const Icon(Icons.file_upload),
-                    color: Colors.white,
-                    tooltip: "Pick Local Lyrics",
+                        "Lyrics: reload, search, source, local file, translate",
+                    onSelected: handleMenu,
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'reload',
+                        child: Text('Reload lyrics'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'search',
+                        child: Text('Search all matches (top 10)'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'translate',
+                        child: Text('Translate / switch original'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'local',
+                        child: Text('Import local .lrc / .txt'),
+                      ),
+                      const PopupMenuDivider(),
+                      const PopupMenuItem(
+                        value: 'lrclib',
+                        child: Text('Source: LRCLib (synced + plain)'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'lyricsovh',
+                        child: Text('Source: lyrics.ovh (plain only)'),
+                      ),
+                    ],
                   ),
                 ],
               ),

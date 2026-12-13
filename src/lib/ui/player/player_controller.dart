@@ -81,6 +81,10 @@ class PlayerController extends GetxController
       <String, dynamic>{"synced": "", "plainLyrics": ""}.obs;
   final lyricsSearchResults = <LyricsResult>[].obs;
   final isLyricsSearching = false.obs;
+  final originalLyrics = <String, dynamic>{"synced": "", "plainLyrics": ""}.obs;
+  final translatedLyrics =
+      <String, dynamic>{"synced": "", "plainLyrics": ""}.obs;
+  final showTranslatedLyrics = false.obs;
   ScrollController scrollController = ScrollController();
   final GlobalKey<ScaffoldState> homeScaffoldkey = GlobalKey<ScaffoldState>();
 
@@ -97,6 +101,12 @@ class PlayerController extends GetxController
   @override
   onInit() {
     _init();
+    // Keep the original snapshot in sync whenever lyrics are (re)loaded.
+    ever(lyrics, (value) {
+      if (!showTranslatedLyrics.value) {
+        originalLyrics.value = Map<String, dynamic>.from(value as Map);
+      }
+    });
     super.onInit();
   }
 
@@ -1080,19 +1090,50 @@ class PlayerController extends GetxController
         : (current["plainLyrics"] as String? ?? '');
     if (sourceText.trim().isEmpty || sourceText.trim() == 'NA') return;
 
+    final target =
+        Get.find<SettingsScreenController>().translationLanguage.value;
     isLyricsLoading.value = true;
     try {
-      final translated = await LyricsTranslationService.instance
-          .translateLyrics(sourceText, songId: song.id);
+      final service = LyricsTranslationService.instance;
+      final translated = await service.translateLyrics(
+        sourceText,
+        songId: song.id,
+        target: target,
+      );
       if (translated != null && translated.isNotEmpty) {
         final isSynced = RegExp(r'\[\d{1,2}:\d{2}').hasMatch(sourceText);
-        lyrics.value = isSynced
-            ? {
+        final translatedMap = isSynced
+            ? <String, dynamic>{
                 "synced": translated,
                 "plainLyrics": current["plainLyrics"] ?? ''
               }
-            : {"synced": '', "plainLyrics": translated};
+            : <String, dynamic>{"synced": '', "plainLyrics": translated};
+
+        // Keep a snapshot so the user can switch back to the original.
+        if (!showTranslatedLyrics.value) {
+          originalLyrics.value = Map<String, dynamic>.from(current);
+        }
+        translatedLyrics.value = translatedMap;
+        showTranslatedLyrics.value = true;
+        lyrics.value = Map<String, dynamic>.from(translatedMap);
         lyricsMode.value = isSynced ? 0 : 1;
+
+        // Put the translated variant in the search list and cache it.
+        final variant = LyricsResult(
+          synced: translatedMap["synced"] as String? ?? '',
+          plain: translatedMap["plainLyrics"] as String? ?? '',
+          providerId: 'translated_${service.lastProviderId ?? 'auto'}_$target',
+          language: target,
+          trackName: song.title,
+          artistName: song.artist,
+          albumName: song.album,
+        );
+        await LyricsService.instance.cacheLyrics(song.id, variant);
+        if (!lyricsSearchResults.any(
+          (item) => item.providerId == variant.providerId,
+        )) {
+          lyricsSearchResults.add(variant);
+        }
       }
     } catch (error) {
       final status = error is DioException ? error.response?.statusCode : null;
@@ -1112,6 +1153,29 @@ class PlayerController extends GetxController
     }
   }
 
+  /// Switches between the original lyrics and their translation.
+  ///
+  /// WHAT: Translates on the first request, then flips between the cached
+  /// original and translated copies without another network call.
+  /// WHY: Users want a toggle so they can compare the original and translation.
+  Future<void> toggleTranslation() async {
+    final hasTranslation =
+        (translatedLyrics["synced"] as String? ?? '').trim().isNotEmpty ||
+            (translatedLyrics["plainLyrics"] as String? ?? '')
+                .trim()
+                .isNotEmpty;
+    if (!hasTranslation) {
+      await translateLyricsToEnglish();
+      return;
+    }
+    showTranslatedLyrics.value = !showTranslatedLyrics.value;
+    final next = Map<String, dynamic>.from(
+      showTranslatedLyrics.value ? translatedLyrics : originalLyrics,
+    );
+    lyrics.value = Map<String, dynamic>.from(next);
+    lyricsMode.value = (next["synced"] as String? ?? '').trim().isEmpty ? 1 : 0;
+  }
+
   /// Selects the lyrics provider and refreshes the current track.
   void setLyricsProvider(String providerId) {
     LyricsService.instance.setProvider(providerId);
@@ -1124,14 +1188,16 @@ class PlayerController extends GetxController
     if (song == null) return;
     isLyricsSearching.value = true;
     try {
-      lyricsSearchResults.value =
-          await LyricsService.instance.searchLyrics(TrackQuery(
-        id: song.id,
-        title: song.title,
-        artist: song.artist,
-        album: song.album,
-        durationSeconds: song.duration?.inSeconds ?? 0,
-      ));
+      lyricsSearchResults.value = await LyricsService.instance.searchLyrics(
+        TrackQuery(
+          id: song.id,
+          title: song.title,
+          artist: song.artist,
+          album: song.album,
+          durationSeconds: song.duration?.inSeconds ?? 0,
+        ),
+        songId: song.id,
+      );
     } catch (error) {
       printERROR(error);
       lyricsSearchResults.value = [];
@@ -1142,10 +1208,14 @@ class PlayerController extends GetxController
 
   /// Applies a user-selected search result and persists it locally.
   Future<void> applyLyricsResult(LyricsResult result) async {
-    lyrics.value = {
+    final selected = <String, dynamic>{
       "synced": result.synced,
       "plainLyrics": result.plain,
     };
+    originalLyrics.value = Map<String, dynamic>.from(selected);
+    translatedLyrics.value = {"synced": "", "plainLyrics": ""};
+    showTranslatedLyrics.value = false;
+    lyrics.value = selected;
     lyricsMode.value = result.synced.trim().isEmpty ? 1 : 0;
     final song = currentSong.value;
     if (song != null) {
