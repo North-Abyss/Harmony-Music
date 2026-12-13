@@ -16,14 +16,14 @@ This document acts as the primary Agent Database and Context Memory for AI agent
 - **Framework**: Flutter (Dart SDK >=3.1.5 <4.0.0)
 
 ## Output Guidelines
-- **Run on Chrome**: `flutter run -d chrome` (Note: Currently blocked by `dart:ffi` packages)
-- **Run on Linux**: `flutter run -d linux` (Note: Requires `libgtk-3-dev` and `libayatana-appindicator3-dev` installed on host system)
-- **Build Web Release**: `flutter build web --release`
-- **Build APK**: `flutter build apk --release`
+- **Run on Chrome**: `cd src && flutter run -d chrome` (Note: Currently blocked by `dart:ffi` packages)
+- **Run on Linux**: `cd src && flutter run -d linux` (Note: Requires `libgtk-3-dev` and `libayatana-appindicator3-dev` installed on host system)
+- **Build Web Release**: `cd src && flutter build web --release`
+- **Build APK**: `cd src && flutter build apk --release`
 - **Sync with upstream**: `bash git-sync.sh` (Syncs with upstream and pushes tags/deployments)
 
 ## Release Guidelines
-- **Update version**: Update the version number in `pubspec.yaml` and any relevant version files before making a new release.
+- **Update version**: Update the version number in `src/pubspec.yaml` and any relevant version files before making a new release.
 - **Update Logs**: Update both `docs/CHANGELOG.md` and `docs/release-notes.md` with the new changes before triggering a release.
 - **Use Single script**: Run `bash git-sync.sh` or `./git-sync.sh`. This script will automatically sync with upstream, prompt for necessary checks, and create/push tags to trigger deployments.
 
@@ -41,7 +41,7 @@ This document acts as the primary Agent Database and Context Memory for AI agent
 ├── linux/packaging/         # Linux packaging configs (DEB, RPM, AppImage) & AppStream Metadata
 ├── windows/packaging/       # Windows packaging configs (make_config.yaml)
 ├── win_cert/                # Windows digital signature certificates (.crt, .pem)
-├── lib/
+├── src/lib/
 │   ├── base_class/          # Base classes and abstractions
 │   ├── mixins/              # Reusable GetX mixins
 │   ├── models/              # Data models (MediaItem, Playlist)

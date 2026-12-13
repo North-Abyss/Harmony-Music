@@ -31,7 +31,9 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/src/build/
 /dist/
+/src/dist/
 
 # macOS
 **/Flutter/ephemeral/
@@ -56,9 +58,9 @@ app.*.symbols
 app.*.map.json
 
 # Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+/src/android/app/debug
+/src/android/app/profile
+/src/android/app/release
 
 # FVM Version Cache
 .fvm/
@@ -66,9 +68,9 @@ app.*.map.json
 
 settings.json
 
-android/app/.cxx/Debug/*
+src/android/app/.cxx/Debug/*
 
-/android/app/.cxx
+/src/android/app/.cxx
 
 # Developer workspace: track scaffolding only, ignore scratch contents
 workspace/*

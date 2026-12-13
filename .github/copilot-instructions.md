@@ -20,7 +20,7 @@ Harmony Music is a cross-platform music streaming application built with Flutter
 ## Project Structure
 
 ```
-lib/
+src/lib/
 ├── base_class/      # Base classes and abstractions
 ├── mixins/          # Reusable mixins
 ├── models/          # Data models
@@ -104,14 +104,14 @@ flutter test
    - Consider mobile vs desktop UI patterns
 
 5. **Assets and Resources**:
-   - Icons are located in `assets/icons/`
-   - Localization files are in `localization/`
+   - Icons are located in `src/assets/icons/`
+   - Localization files are in `src/localization/`
    - Use the GetX translation system (`Languages()`)
 
 6. **Dependencies**:
    - Several packages use custom forks (youtube_explode_dart, just_audio_media_kit, etc.)
    - Be cautious when suggesting package updates
-   - Check pubspec.yaml for git-based dependencies
+   - Check src/pubspec.yaml for git-based dependencies
 
 ## Important Considerations
 
@@ -126,7 +126,7 @@ flutter test
 ## Common Tasks
 
 ### Adding a New Screen
-1. Create screen file in `lib/ui/screens/[ScreenName]/`
+1. Create screen file in `src/lib/ui/screens/[ScreenName]/`
 2. Create corresponding controller extending `GetxController`
 3. Register controller with GetX
 4. Add navigation route if needed
@@ -151,7 +151,7 @@ flutter test
 
 ## Testing
 
-- Widget tests are in `test/` directory
+- Widget tests are in `src/test/` directory
 - Follow existing test patterns when adding new tests
 - Use Flutter's widget testing framework
 

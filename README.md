@@ -74,17 +74,19 @@ graph TD
 
 # Repository Layout
 
-The root stays intentionally simple: app source (`lib/`), tests (`test/`),
+The root stays intentionally simple: the Flutter app lives under `src/` with
+its Dart source (`src/lib/`) and tests (`src/test/`),
 Flutter platform folders and a few entry-point files. Long-form notes live in
 [docs/](docs/README.md), tool configuration in [config/](config/), and local
 scratch/plans in the git-ignored `workspace/`.
 
 | Path | Purpose |
 | --- | --- |
+| `src/` | Flutter application (Dart source, platform targets, resources) |
 | `AGENTS.md` | Generic engineering rules for contributors and AI agents |
 | `run.sh` | Local runner: `./run.sh --test`, `--analyze`, `--build <target>` |
 | `git-sync.sh` | Commit and release helper |
-| `TODO.md` | Active roadmap |
+| `docs/TODO.md` | Active roadmap |
 | `docs/` | CHANGELOG, known issues, release notes, architecture memory |
 | `workspace/` | Git-ignored plans, change records and research |
 | `config/` | Tool configuration |

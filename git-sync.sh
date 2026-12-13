@@ -109,8 +109,8 @@ fi
 # 4. Cloud Release Pipeline Trigger (Tags)
 echo -e "${YELLOW}--- Harmony Music Release Manager ---${NC}"
 DEFAULT_TAG=""
-if [[ -f "pubspec.yaml" ]]; then
-    DEFAULT_TAG="v$(grep '^version:' pubspec.yaml | head -n1 | cut -d' ' -f2 | cut -d'+' -f1)"
+if [[ -f "src/pubspec.yaml" ]]; then
+    DEFAULT_TAG="v$(grep '^version:' src/pubspec.yaml | head -n1 | cut -d' ' -f2 | cut -d'+' -f1)"
 fi
 
 if [[ -z "$RELEASE_TAG" ]]; then
@@ -120,7 +120,7 @@ else
 fi
 
 if [[ "${trigger_release,,}" == "y" ]]; then
-    echo -e "${RED}WAIT! Have you updated pubspec.yaml, docs/CHANGELOG.md, docs/release-notes.md, and the in-app version string?${NC}"
+    echo -e "${RED}WAIT! Have you updated src/pubspec.yaml, docs/CHANGELOG.md, docs/release-notes.md, and the in-app version string?${NC}"
     read -p "Proceed with release? (y/n): " confirm_docs
     if [[ "${confirm_docs,,}" != "y" ]]; then
         echo -e "${BLUE}Release aborted. Please update documentation and version strings first.${NC}"
