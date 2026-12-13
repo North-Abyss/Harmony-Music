@@ -139,9 +139,25 @@ case "$MODE" in
     if [[ -z "$DEVICE" ]]; then
       if [[ -t 0 ]]; then
         echo -e "${GREEN}Connected devices:${NC}"
-        flutter devices || true
-        read -r -p "Device id (Enter for $default_device): " DEVICE
-        DEVICE="${DEVICE:-$default_device}"
+        dev_ids=()
+        dev_index=0
+        while IFS= read -r line; do
+          if [[ "$line" == *"•"* ]]; then
+            dev_name="$(printf '%s' "$line" | awk -F'•' '{gsub(/^ +| +$/, "", $1); print $1}')"
+            dev_id="$(printf '%s' "$line" | awk -F'•' '{gsub(/^ +| +$/, "", $2); print $2}')"
+            dev_ids+=("$dev_id")
+            echo "  [$dev_index] $dev_name ($dev_id)"
+            dev_index=$((dev_index + 1))
+          fi
+        done < <(flutter devices 2>/dev/null || true)
+        read -r -p "Select [0..$((dev_index - 1))] or device id (Enter for $default_device): " choice
+        if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice >= 0 && choice < dev_index )); then
+          DEVICE="${dev_ids[$choice]}"
+        elif [[ -n "$choice" ]]; then
+          DEVICE="$choice"
+        else
+          DEVICE="$default_device"
+        fi
       else
         DEVICE="$default_device"
       fi

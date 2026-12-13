@@ -12,6 +12,8 @@ Verify with commands; never assume.
 1. **Investigate before editing:** run `git status`, inspect the file tree and `src/pubspec.yaml`.
 2. **Test the behaviour you change:** add or repair a test under `src/test/` for functional changes. Verify with `./run.sh --test --only <file>` and finish with the full `./run.sh --test`.
 3. **Keep the tree clean:** `./run.sh --analyze` and `./run.sh --test` must both exit 0.
+   Do **not** run heavy Android/Gradle builds locally — they are validated in
+   GitHub Actions (`code_quality.yml` / `release.yml`) on push and PR.
 4. **Record every change** in `workspace/docs/CHANGELOG.md` with Goal, Files, Rationale, Verification and Follow-ups. Keep all scratch notes, probes and logs inside `workspace/` (git-ignored).
 5. **Sync via `./git-sync.sh --sync -m "<type>: <description>"`** (`feat|fix|chore|refactor|docs|test|deploy`) when asked to commit.
 
