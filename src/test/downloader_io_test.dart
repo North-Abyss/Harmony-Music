@@ -60,4 +60,28 @@ void main() {
     expect(downloader.isCurrentSong(rebuilt), isTrue);
     expect(downloader.isCurrentSong(other), isFalse);
   });
+
+  test('a failed download leaves no stale partial file behind', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) {
+      request.response.statusCode = HttpStatus.internalServerError;
+      request.response.close();
+    });
+
+    final temp = await Directory.systemTemp.createTemp('hm_download_fail_');
+    final path = '${temp.path}/song.m4a.part';
+    await File(path).writeAsString('stale partial data');
+
+    await expectLater(
+      SongFileDownloader().download(
+        url: 'http://${server.address.host}:${server.port}/audio',
+        destinationPath: path,
+      ),
+      throwsA(anything),
+    );
+    expect(await File(path).exists(), isFalse);
+
+    await server.close();
+    await temp.delete(recursive: true);
+  });
 }

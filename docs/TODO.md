@@ -46,7 +46,7 @@ Priority Work:
 * [x] Fix "Export downloaded files": Android-only default export path (`/storage/emulated/0/Music`) breaks desktop
 * [x] Resolve export dir per platform (downloads/documents on desktop, external storage/app dir on Android)
 * [x] Handle copy conflicts, errors and accurate progress (progress now starts at 0)
-* [x] Add `test/export_service_test.dart` with a temp directory
+* [x] Add `src/test/export_service_test.dart` with a temp directory
 * [ ] Manual check of the export dialog on Android + Linux device
 
 ## Download / download-while-playing
@@ -55,7 +55,7 @@ Priority Work:
 * [x] Reuse stream headers for downloads; write to `.part` then rename; clean up on failure
 * [x] Track progress by `song.id` instead of `MediaItem` instance identity
 * [ ] Verify `checkPermissionNDir()` against a real Android 11+ device with SAF
-* [x] Add `test/downloader_io_test.dart` with a local HTTP server
+* [x] Add `src/test/downloader_io_test.dart` with a local HTTP server
 
 ## Lyrics: pluggable source + English translation
 * [x] Research open-source lyrics/translation options (LRCLib, lyrics.ovh, LibreTranslate/MyMemory) — Context7 side track
@@ -63,7 +63,9 @@ Priority Work:
 * [x] Add `TranslationProvider` + "Translate to English" with Hive caching and preserved LRC timestamps
 * [x] Rename misleading `translateLyrics()` to `importLocalLyrics()`
 * [x] Handle songs with lyrics but no English translation (e.g. "Excuse Me Sir Charlie") via explicit translate button
-* [x] Add `test/lyrics_translation_test.dart`
+* [x] Add `src/test/lyrics_translation_test.dart`
+* [x] Add `src/test/lyrics_service_test.dart` (provider fallback/cache/force-reload)
+* [x] CI pipeline runs analyze + 19 tests from `src/`
 * [ ] Verify a live keyless LibreTranslate mirror and LRCLib client-ID/rate policy before release
 
 ## Governance / organization

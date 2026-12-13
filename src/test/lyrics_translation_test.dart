@@ -4,8 +4,21 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:harmonymusic/services/lyrics_provider.dart';
 import 'package:harmonymusic/services/lyrics_translation_service.dart';
+import 'package:hive/hive.dart';
 
 void main() {
+  late Directory hiveDir;
+
+  setUp(() async {
+    hiveDir = await Directory.systemTemp.createTemp('hm_translation_hive_');
+    Hive.init(hiveDir.path);
+  });
+
+  tearDown(() async {
+    await Hive.close();
+    if (await hiveDir.exists()) await hiveDir.delete(recursive: true);
+  });
+
   test('reassemble preserves LRC timestamps and blank lines', () {
     const source = '[00:12.00]Hello\n\n[00:15.00]World';
     final result = LyricsTranslationService.reassemble(
@@ -53,4 +66,59 @@ void main() {
 
     await server.close();
   });
+
+  test('translateLyrics caches result per song, provider and target', () async {
+    const lyrics = '[00:01.00]Hello\nWorld';
+    final first = LyricsTranslationService(
+      provider: _PrefixTranslationProvider(),
+    );
+    final translated = await first.translateLyrics(lyrics, songId: 'song-1');
+    expect(translated, '[00:01.00]T:Hello\nT:World');
+
+    // A second service whose provider would throw must still read the cache.
+    final second = LyricsTranslationService(
+      provider: _ThrowingTranslationProvider(),
+    );
+    expect(await second.translateLyrics(lyrics, songId: 'song-1'), translated);
+  });
+}
+
+class _PrefixTranslationProvider implements TranslationProvider {
+  @override
+  String get id => 'fake-prefix';
+
+  @override
+  String get displayName => 'Fake';
+
+  @override
+  bool get sendsTextOffDevice => false;
+
+  @override
+  Future<List<String>> translateLines(
+    List<String> lines, {
+    required String source,
+    required String target,
+  }) async {
+    return lines.map((line) => 'T:$line').toList();
+  }
+}
+
+class _ThrowingTranslationProvider implements TranslationProvider {
+  @override
+  String get id => 'fake-prefix';
+
+  @override
+  String get displayName => 'Fake';
+
+  @override
+  bool get sendsTextOffDevice => false;
+
+  @override
+  Future<List<String>> translateLines(
+    List<String> lines, {
+    required String source,
+    required String target,
+  }) async {
+    throw StateError('cached translation should have been used');
+  }
 }

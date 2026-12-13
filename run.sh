@@ -13,6 +13,7 @@ cd "$PROJECT_ROOT/src"
 MODE="test"
 TARGET=""
 QUIET=false
+VERBOSE=false
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -27,7 +28,8 @@ show_help() {
   echo "Options:"
   echo "  --test                Run all tests (default)"
   echo "  --only <file>         Run only test/<file> (or a path under test/)"
-  echo "  -q, --quiet           Compact test output"
+  echo "  -q, --quiet           Compact test output (default)"
+  echo "  --verbose             Expanded test output (one line per test)"
   echo "  --analyze             Run flutter analyze"
   echo "  --build [target]      Build release (linux by default; apk|linux|windows|web|macos)"
   echo "  --clean               Remove Flutter build artifacts (flutter clean)"
@@ -51,6 +53,7 @@ while [[ "$#" -gt 0 ]]; do
       fi
       ;;
     -q|--quiet) QUIET=true; shift ;;
+    --verbose) VERBOSE=true; shift ;;
     --analyze) MODE="analyze"; shift ;;
     --build)
       MODE="build"
@@ -83,13 +86,10 @@ case "$MODE" in
       fi
       [[ "$TEST_PATH" == *_test.dart ]] || TEST_PATH="${TEST_PATH}_test.dart"
       echo -e "${GREEN}Running ${TEST_PATH}${NC}"
-      flutter test "$TEST_PATH" --reporter expanded
-    elif [[ "$QUIET" == true ]]; then
-      echo -e "${GREEN}Running full test suite (compact)${NC}"
-      flutter test --reporter compact
+      flutter test "$TEST_PATH" --reporter "$([[ "$VERBOSE" == true ]] && echo expanded || echo compact)"
     else
       echo -e "${GREEN}Running full test suite${NC}"
-      flutter test --reporter expanded
+      flutter test --reporter "$([[ "$VERBOSE" == true ]] && echo expanded || echo compact)"
     fi
     ;;
 esac
