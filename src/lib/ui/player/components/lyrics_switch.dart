@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:harmonymusic/ui/utils/theme_controller.dart';
-import 'package:toggle_switch/toggle_switch.dart';
 
 import '../player_controller.dart';
 
@@ -18,21 +16,26 @@ class LyricsSwitch extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ToggleSwitch(
-                    minWidth: 90.0,
-                    cornerRadius: 20.0,
-                    activeBgColors: [
-                      [Theme.of(context).primaryColor.withLightness(0.4)],
-                      [Theme.of(context).primaryColor.withLightness(0.4)]
+                  // Built-in Material 3 segmented control replaces the
+                  // unmaintained toggle_switch package (incompatible with
+                  // Flutter 3.50 constant evaluation).
+                  SegmentedButton<int>(
+                    segments: [
+                      ButtonSegment<int>(
+                        value: 0,
+                        label: Text('synced'.tr),
+                        icon: const Icon(Icons.subtitles),
+                      ),
+                      ButtonSegment<int>(
+                        value: 1,
+                        label: Text('plain'.tr),
+                        icon: const Icon(Icons.text_fields),
+                      ),
                     ],
-                    activeFgColor: Colors.white,
-                    inactiveBgColor: Theme.of(context).colorScheme.secondary,
-                    inactiveFgColor: Colors.white,
-                    initialLabelIndex: playerController.lyricsMode.value,
-                    totalSwitches: 2,
-                    labels: ['synced'.tr, 'plain'.tr],
-                    radiusStyle: true,
-                    onToggle: playerController.changeLyricsMode,
+                    selected: <int>{playerController.lyricsMode.value},
+                    onSelectionChanged: (selection) {
+                      playerController.changeLyricsMode(selection.first);
+                    },
                   ),
                   const SizedBox(width: 10),
                   IconButton(

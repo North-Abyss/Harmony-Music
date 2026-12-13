@@ -7,7 +7,7 @@ Educational Purpose Only!
 
 </div>
 
-<img src="https://github.com/North-Abyss/Harmony-Music/raw/main/images/cover.png" width="1200" >
+<img src="https://github.com/North-Abyss/Harmony-Music/raw/main/src/images/cover.png" width="1200" >
 
 # Harmony Music
 A cross platform app for music streaming made with Flutter(Android, Windows, linux).
@@ -95,7 +95,7 @@ scratch/plans in the git-ignored `workspace/`.
 # Download
 * Pleass choose one source for android apk. you won't be able to update from cross build apk source.
 
-<a href="https://github.com/North-Abyss/Harmony-Music/releases/latest"><img src ="https://github.com/North-Abyss/Harmony-Music/raw/main/images/don_github.png" width = "250"></a>
+<a href="https://github.com/North-Abyss/Harmony-Music/releases/latest"><img src ="https://github.com/North-Abyss/Harmony-Music/raw/main/src/images/don_github.png" width = "250"></a>
 
 # Troubleshoot
 * if you are facing Notification control issue or music playback stopped by system optimization, please enable ignore battery optimization option from settings

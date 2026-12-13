@@ -17,6 +17,11 @@ analyzer:
     - macos/**
     - linux/**
     - ../workspace/**
+  errors:
+    # Flutter 3.50 marks dart:ui-based package:flutter libraries as deprecated
+    # in favour of package:material_ui / cupertino_ui, which are not shipped
+    # with the SDK yet. Keep the app analysable until the migration lands.
+    deprecated_member_use: ignore
 include: package:flutter_lints/flutter.yaml
 
 linter:
