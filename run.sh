@@ -30,7 +30,9 @@ show_help() {
   echo "  --test                Run all tests (default)"
   echo "  --run                 Start the app (flutter run)"
   echo "  -                     Shortcut for --run with the default device"
-  echo "  -d, --device <d>      Device for --run (linux, android, chrome, windows, macos)"
+  echo "  --devices             List connected Flutter devices"
+  echo "  -d, --device <d>      Alias (android|linux|chrome|windows|macos), device id/name;"
+  echo "                        omit with --run to pick interactively"
   echo "  --only <file>         Run only test/<file> (or a path under test/)"
   echo "  -q, --quiet           Compact test output (default)"
   echo "  --verbose             Expanded test output (one line per test)"
@@ -42,11 +44,40 @@ show_help() {
   echo "Examples:"
   echo "  ./run.sh                       # run all tests"
   echo "  ./run.sh -                     # run app on the default desktop device"
-  echo "  ./run.sh --run -d android      # run on a connected Android device"
+  echo "  ./run.sh --devices             # list device names/ids"
+  echo "  ./run.sh --run -d android      # run on the connected Android device"
+  echo "  ./run.sh --run                 # choose a device interactively"
   echo "  ./run.sh --test --only export_service_test.dart"
   echo "  ./run.sh --analyze"
   echo "  ./run.sh --build apk"
   exit 0
+}
+
+# Maps a friendly alias to the id of a connected device (Flutter needs the id).
+resolve_device() {
+  local requested="$1"
+  local devices
+  devices="$(flutter devices 2>/dev/null || true)"
+  [[ -z "$devices" ]] && { echo "$requested"; return; }
+
+  local pattern=""
+  case "$requested" in
+    android|mobile) pattern='android-arm|android-x64|Android' ;;
+    linux|desktop) pattern='linux-x64' ;;
+    chrome|web) pattern='web-javascript' ;;
+    windows) pattern='windows-x64' ;;
+    macos|darwin) pattern='darwin|macos' ;;
+  esac
+  if [[ -n "$pattern" ]]; then
+    local line
+    line="$(printf '%s\n' "$devices" | grep -iE "$pattern" | head -n 1 || true)"
+    if [[ -n "$line" ]]; then
+      local id
+      id="$(printf '%s' "$line" | awk -F'•' '{gsub(/^ +| +$/, "", $2); print $2}')"
+      if [[ -n "$id" ]]; then echo "$id"; return; fi
+    fi
+  fi
+  echo "$requested"
 }
 
 while [[ "$#" -gt 0 ]]; do
@@ -69,6 +100,7 @@ while [[ "$#" -gt 0 ]]; do
     -q|--quiet) QUIET=true; shift ;;
     --verbose) VERBOSE=true; shift ;;
     --analyze) MODE="analyze"; shift ;;
+    --devices) MODE="devices"; shift ;;
     --build)
       MODE="build"
       if [[ -n "${2:-}" && ! "$2" =~ ^- ]]; then TARGET="$2"; shift 2; else TARGET="linux"; shift; fi
@@ -92,17 +124,34 @@ case "$MODE" in
     echo -e "${GREEN}Cleaning Flutter build artifacts${NC}"
     flutter clean
     ;;
+  devices)
+    echo -e "${GREEN}Connected devices:${NC}"
+    flutter devices
+    ;;
   run)
+    default_device=""
+    case "$(uname -s)" in
+      Linux) default_device="linux" ;;
+      Darwin) default_device="macos" ;;
+      MINGW*|MSYS*|CYGWIN*) default_device="windows" ;;
+      *) default_device="chrome" ;;
+    esac
     if [[ -z "$DEVICE" ]]; then
-      case "$(uname -s)" in
-        Linux) DEVICE="linux" ;;
-        Darwin) DEVICE="macos" ;;
-        MINGW*|MSYS*|CYGWIN*) DEVICE="windows" ;;
-        *) DEVICE="chrome" ;;
-      esac
+      if [[ -t 0 ]]; then
+        echo -e "${GREEN}Connected devices:${NC}"
+        flutter devices || true
+        read -r -p "Device id (Enter for $default_device): " DEVICE
+        DEVICE="${DEVICE:-$default_device}"
+      else
+        DEVICE="$default_device"
+      fi
     fi
-    echo -e "${GREEN}Running app on device: ${DEVICE}${NC}"
-    flutter run -d "$DEVICE"
+    RESOLVED="$(resolve_device "$DEVICE")"
+    if [[ "$RESOLVED" != "$DEVICE" ]]; then
+      echo -e "${GREEN}Resolved '$DEVICE' -> '$RESOLVED'${NC}"
+    fi
+    echo -e "${GREEN}Running app on device: ${RESOLVED}${NC}"
+    flutter run -d "$RESOLVED"
     ;;
   test)
     if [[ -n "$TARGET" ]]; then
