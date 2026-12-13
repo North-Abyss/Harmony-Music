@@ -63,6 +63,7 @@ Priority Work:
 * [x] Add `TranslationProvider` + "Translate to English" with Hive caching and preserved LRC timestamps
 * [x] Rename misleading `translateLyrics()` to `importLocalLyrics()`
 * [x] Handle songs with lyrics but no English translation (e.g. "Excuse Me Sir Charlie") via explicit translate button
+* [x] List all lyrics search matches in-app (LRCLib up to 20) with user selection and local caching
 * [x] Add `src/test/lyrics_translation_test.dart`
 * [x] Add `src/test/lyrics_service_test.dart` (provider fallback/cache/force-reload)
 * [x] CI pipeline runs analyze + 19 tests from `src/`

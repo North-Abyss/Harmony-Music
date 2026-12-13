@@ -36,6 +36,10 @@ class LyricsResult {
   final String plain;
   final String providerId;
   final String? language;
+  final String? trackName;
+  final String? artistName;
+  final String? albumName;
+  final int? duration;
   final DateTime fetchedAt;
 
   LyricsResult({
@@ -43,6 +47,10 @@ class LyricsResult {
     required this.plain,
     required this.providerId,
     this.language,
+    this.trackName,
+    this.artistName,
+    this.albumName,
+    this.duration,
     DateTime? fetchedAt,
   }) : fetchedAt = fetchedAt ?? DateTime.now();
 
@@ -53,6 +61,10 @@ class LyricsResult {
         "plainLyrics": LyricsText.sanitize(plain),
         "providerId": providerId,
         "language": language,
+        "trackName": trackName,
+        "artistName": artistName,
+        "albumName": albumName,
+        "duration": duration,
       };
 }
 
@@ -61,6 +73,9 @@ abstract class LyricsProvider {
   String get id;
   String get displayName;
   Future<LyricsResult?> fetch(TrackQuery query);
+
+  /// Returns every match found for [query] (LRCLib returns up to 20).
+  Future<List<LyricsResult>> search(TrackQuery query) async => const [];
 }
 
 /// LRCLib — MIT-licensed, keyless, plain + synced (LRC) lyrics.
@@ -109,22 +124,43 @@ class LrclibProvider implements LyricsProvider {
       }
     }
 
-    final searchUri = Uri.parse(baseUrl).replace(
+    final results = await search(query);
+    if (results.isNotEmpty) return results.first;
+    return null;
+  }
+
+  /// Returns all LRCLib matches so the user can choose the right one.
+  ///
+  /// WHAT: Calls `/api/search` and maps every record with lyrics to a
+  /// [LyricsResult] including track/artist/album metadata.
+  /// WHY: Fuzzy matches are often wrong; listing all results in-app avoids
+  /// opening a website and lets users pick the correct lyrics themselves.
+  @override
+  Future<List<LyricsResult>> search(TrackQuery query) async {
+    final uri = Uri.parse(baseUrl).replace(
       path: '/api/search',
       queryParameters: {
         'q': '${query.title} ${query.artist ?? ''}'.trim(),
       },
     );
     try {
-      final response = await _dio.getUri(searchUri, options: options);
-      if (response.data is List && response.data.isNotEmpty) {
-        final first = _fromMap(response.data.first);
-        if (first != null) return first;
+      final response = await _dio.getUri(
+        uri,
+        options: Options(
+          headers: const {'User-Agent': userAgent},
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      if (response.data is List) {
+        return (response.data as List)
+            .map((item) => _fromMap(item))
+            .whereType<LyricsResult>()
+            .toList(growable: false);
       }
     } on DioException catch (error) {
       await _handleRateLimit(error);
     }
-    return null;
+    return const [];
   }
 
   LyricsResult? _fromMap(dynamic data) {
@@ -137,6 +173,10 @@ class LrclibProvider implements LyricsProvider {
       plain: plain,
       providerId: id,
       language: data["language"] as String?,
+      trackName: data["trackName"] as String? ?? data["name"] as String?,
+      artistName: data["artistName"] as String?,
+      albumName: data["albumName"] as String?,
+      duration: data["duration"] as int?,
     );
   }
 
@@ -170,6 +210,9 @@ class LyricsOvhProvider implements LyricsProvider {
   String get displayName => 'lyrics.ovh';
 
   @override
+  Future<List<LyricsResult>> search(TrackQuery query) async => const [];
+
+  @override
   Future<LyricsResult?> fetch(TrackQuery query) async {
     final artist = Uri.encodeComponent(query.artist ?? '');
     final title = Uri.encodeComponent(query.title);
@@ -180,8 +223,12 @@ class LyricsOvhProvider implements LyricsProvider {
           headers: const {'User-Agent': LrclibProvider.userAgent},
           connectTimeout: const Duration(seconds: 8),
           receiveTimeout: const Duration(seconds: 8),
+          // A 404 simply means "no lyrics here" — do not throw or log a
+          // multi-line DioException for an expected fallback miss.
+          validateStatus: (status) => status == 200 || status == 404,
         ),
       );
+      if (response.statusCode == 404) return null;
       final lyrics = response.data is Map ? response.data["lyrics"] : null;
       if (lyrics is String && lyrics.trim().isNotEmpty) {
         return LyricsResult(
@@ -191,7 +238,9 @@ class LyricsOvhProvider implements LyricsProvider {
         );
       }
     } on DioException catch (error) {
-      printERROR('lyrics.ovh failed: ${error.message}');
+      printERROR(
+        'lyrics.ovh failed (${error.response?.statusCode}): ${error.message}',
+      );
     }
     return null;
   }
@@ -243,6 +292,43 @@ class LyricsService {
         return _sanitizedMap(data);
       }
       return null;
+    } finally {
+      if (box.isOpen) await box.close();
+    }
+  }
+
+  /// Collects every match from every provider for in-app selection.
+  ///
+  /// WHAT: Calls `search` on each provider, de-duplicates by provider/title/
+  /// artist and returns the full list (LRCLib can return up to 20 entries).
+  /// WHY: Users asked to see all search results in the app instead of opening
+  /// a lyrics website and guessing which result was used.
+  Future<List<LyricsResult>> searchLyrics(TrackQuery query) async {
+    final matches = <LyricsResult>[];
+    for (final provider in _providers) {
+      try {
+        matches.addAll(await provider.search(query));
+      } on DioException catch (error) {
+        printERROR(
+            '${provider.id} search failed (${error.response?.statusCode})');
+      }
+    }
+    final seen = <String>{};
+    return matches
+        .where(
+          (result) => seen.add(
+            '${result.providerId}|${result.trackName}|${result.artistName}|'
+            '${result.synced.length}|${result.plain.length}',
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// Persists a user-selected match so it survives the next reload.
+  Future<void> cacheLyrics(String songId, LyricsResult result) async {
+    final box = await Hive.openBox('lyrics');
+    try {
+      await box.put('${songId}_${result.providerId}', result.toMap());
     } finally {
       if (box.isOpen) await box.close();
     }

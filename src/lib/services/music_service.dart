@@ -28,7 +28,7 @@ class MusicServices extends getx.GetxService {
     'origin': domain,
     'cookie': 'CONSENT=YES+1',
   };
-  
+
   Map<String, String> get headers => _headers;
 
   final Map<String, dynamic> _context = {
@@ -48,7 +48,8 @@ class MusicServices extends getx.GetxService {
       'client': {
         'clientName': 'ANDROID',
         'clientVersion': '20.10.38',
-        'userAgent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+        'userAgent':
+            'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
         'hl': 'en',
         'timeZone': 'UTC',
         'utcOffsetMinutes': 0,
@@ -61,7 +62,8 @@ class MusicServices extends getx.GetxService {
 
   final Map<String, String> _playerHeaders = {
     'content-type': 'application/json',
-    'user-agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+    'user-agent':
+        'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
     'origin': domain,
     'x-youtube-client-name': '3',
     'x-youtube-client-version': '20.10.38',
@@ -150,10 +152,14 @@ class MusicServices extends getx.GetxService {
       if (response.statusCode == 200) {
         return response;
       } else {
-        return await _sendRequest(action, data, additionalParams: additionalParams);
+        return await _sendRequest(action, data,
+            additionalParams: additionalParams);
       }
     } on DioException catch (e) {
-      printINFO("Error $e");
+      printERROR(
+        "YouTube Music request failed: status=${e.response?.statusCode} "
+        "url=${e.requestOptions.uri}",
+      );
       throw NetworkError();
     }
   }
@@ -594,8 +600,10 @@ class MusicServices extends getx.GetxService {
         }),
         data: data,
       );
-      if (response.statusCode == 200 && response.data.containsKey('streamingData')) {
-        final adaptive = response.data['streamingData']['adaptiveFormats'] as List?;
+      if (response.statusCode == 200 &&
+          response.data.containsKey('streamingData')) {
+        final adaptive =
+            response.data['streamingData']['adaptiveFormats'] as List?;
         if (adaptive != null && adaptive.isNotEmpty) {
           return adaptive
               .where((f) => f['mimeType'].toString().contains('audio'))

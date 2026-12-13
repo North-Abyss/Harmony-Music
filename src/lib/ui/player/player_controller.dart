@@ -78,6 +78,8 @@ class PlayerController extends GetxController
       HarmonyLyricUI(highlight: true, defaultSize: 20, defaultExtSize: 12);
   RxMap<String, dynamic> lyrics =
       <String, dynamic>{"synced": "", "plainLyrics": ""}.obs;
+  final lyricsSearchResults = <LyricsResult>[].obs;
+  final isLyricsSearching = false.obs;
   ScrollController scrollController = ScrollController();
   final GlobalKey<ScaffoldState> homeScaffoldkey = GlobalKey<ScaffoldState>();
 
@@ -1109,6 +1111,41 @@ class PlayerController extends GetxController
   void setLyricsProvider(String providerId) {
     LyricsService.instance.setProvider(providerId);
     reloadLyrics();
+  }
+
+  /// Fetches every lyrics match for the current song (no website required).
+  Future<void> searchLyrics() async {
+    final song = currentSong.value;
+    if (song == null) return;
+    isLyricsSearching.value = true;
+    try {
+      lyricsSearchResults.value =
+          await LyricsService.instance.searchLyrics(TrackQuery(
+        id: song.id,
+        title: song.title,
+        artist: song.artist,
+        album: song.album,
+        durationSeconds: song.duration?.inSeconds ?? 0,
+      ));
+    } catch (error) {
+      printERROR(error);
+      lyricsSearchResults.value = [];
+    } finally {
+      isLyricsSearching.value = false;
+    }
+  }
+
+  /// Applies a user-selected search result and persists it locally.
+  Future<void> applyLyricsResult(LyricsResult result) async {
+    lyrics.value = {
+      "synced": result.synced,
+      "plainLyrics": result.plain,
+    };
+    lyricsMode.value = result.synced.trim().isEmpty ? 1 : 0;
+    final song = currentSong.value;
+    if (song != null) {
+      await LyricsService.instance.cacheLyrics(song.id, result);
+    }
   }
 
   void changeLyricsMode(int? val) {

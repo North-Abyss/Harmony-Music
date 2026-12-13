@@ -113,6 +113,9 @@ class _StubProvider implements LyricsProvider {
   String get displayName => id;
 
   @override
+  Future<List<LyricsResult>> search(TrackQuery query) async => const [];
+
+  @override
   Future<LyricsResult?> fetch(TrackQuery query) async {
     calls++;
     return onFetch?.call() ?? result;

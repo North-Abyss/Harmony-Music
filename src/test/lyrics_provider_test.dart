@@ -57,6 +57,50 @@ void main() {
     await server.close();
   });
 
+  test('LrclibProvider.search returns every match with metadata', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode([
+        {
+          'trackName': 'First',
+          'artistName': 'Artist',
+          'albumName': 'Album',
+          'duration': 180,
+          'syncedLyrics': '[00:01.00]Hello',
+          'plainLyrics': 'Hello',
+        },
+        {
+          'trackName': 'Second',
+          'artistName': 'Artist',
+          'albumName': 'Other',
+          'duration': 200,
+          'syncedLyrics': null,
+          'plainLyrics': 'Plain only',
+        },
+      ]));
+      request.response.close();
+    });
+
+    final provider = LrclibProvider(
+      baseUrl: 'http://${server.address.host}:${server.port}',
+    );
+    final results = await provider.search(const TrackQuery(
+      id: 'song-1',
+      title: 'Song',
+      artist: 'Artist',
+    ));
+
+    expect(results, hasLength(2));
+    expect(results.first.trackName, 'First');
+    expect(results.first.synced, '[00:01.00]Hello');
+    expect(results.last.trackName, 'Second');
+    expect(results.last.synced, isEmpty);
+    expect(results.last.plain, 'Plain only');
+
+    await server.close();
+  });
+
   test('LyricsService.setProvider reorders the provider chain', () {
     final service = LyricsService(
       providers: [LrclibProvider(), LyricsOvhProvider()],

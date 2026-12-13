@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../widgets/lyrics_search_dialog.dart';
 import '../player_controller.dart';
 
 class LyricsSwitch extends StatelessWidget {
@@ -43,6 +44,17 @@ class LyricsSwitch extends StatelessWidget {
                     icon: const Icon(Icons.refresh),
                     color: Colors.white,
                     tooltip: "Reload Lyrics",
+                  ),
+                  IconButton(
+                    onPressed: () async {
+                      await playerController.searchLyrics();
+                      if (Get.context != null) {
+                        Get.dialog(const LyricsSearchDialog());
+                      }
+                    },
+                    icon: const Icon(Icons.search),
+                    color: Colors.white,
+                    tooltip: "Search all lyrics results",
                   ),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.source),
