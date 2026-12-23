@@ -107,7 +107,7 @@ class PlaylistNAlbumLibraryWidget extends StatelessWidget {
     final settingscrnController = Get.find<SettingsScreenController>();
     final size = MediaQuery.of(context).size;
 
-    const double itemHeight = 180;
+    const double itemHeight = 196;
     const double itemWidth = 130;
     final topPadding = context.isLandscape ? 50.0 : 90.0;
 

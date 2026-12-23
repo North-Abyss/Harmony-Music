@@ -689,6 +689,26 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     ListTile(
                       contentPadding: const EdgeInsets.only(left: 5, right: 10),
+                      title: const Text("Export diagnostic logs"),
+                      subtitle: Text(
+                        "Save app logs (downloads, playback, lyrics) to the export folder for troubleshooting.",
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      trailing: const Icon(Icons.file_download_outlined),
+                      onTap: () => settingsController.exportDiagnosticLogs(),
+                    ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.only(left: 5, right: 10),
+                      title: const Text("Clear diagnostic logs"),
+                      subtitle: Text(
+                        "Clear buffered and saved diagnostic log entries.",
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      trailing: const Icon(Icons.delete_outline),
+                      onTap: () => settingsController.clearDiagnosticLogs(),
+                    ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.only(left: 5, right: 10),
                       title: Text("resetToDefault".tr),
                       subtitle: Text(
                         "resetToDefaultDes".tr,

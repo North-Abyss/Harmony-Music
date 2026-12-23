@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '/ui/player/components/lyrics_switch.dart';
 import '/ui/player/components/lyrics_widget.dart';
 import '/ui/player/player_controller.dart';
 import '../../widgets/image_widget.dart';
@@ -69,15 +68,9 @@ class AlbumArtNLyrics extends StatelessWidget {
                         ),
                         child: Stack(
                           children: [
-                            const Positioned(
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              child: LyricsSwitch(),
-                            ),
                             LyricsWidget(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: 0,
+                                    horizontal: 12,
                                     vertical: playerArtImageSize / 3.5)),
                             IgnorePointer(
                               child: Container(

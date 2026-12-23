@@ -2,20 +2,24 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
+import '/services/app_log_service.dart';
 import '/ui/navigator.dart';
 import '/ui/widgets/sort_widget.dart';
 
 void printERROR(dynamic text, {String tag = "Harmony Music"}) {
+  AppLogService.instance.log("ERROR", tag, text);
   if (kReleaseMode) return;
   debugPrint("\x1B[31m[$tag]: $text\x1B[0m");
 }
 
 void printWarning(dynamic text, {String tag = 'Harmony Music'}) {
+  AppLogService.instance.log("WARN", tag, text);
   if (kReleaseMode) return;
   debugPrint("\x1B[33m[$tag]: $text\x1B[34m");
 }
 
 void printINFO(dynamic text, {String tag = 'Harmony Music'}) {
+  AppLogService.instance.log("INFO", tag, text);
   if (kReleaseMode) return;
   debugPrint("\x1B[32m[$tag]: $text\x1B[34m");
 }

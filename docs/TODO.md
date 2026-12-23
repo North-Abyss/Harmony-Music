@@ -74,3 +74,18 @@ Priority Work:
 * [x] Use PT-style `workspace/` (archive, docs, repos, tmp, audit) to record every change and plan; git-ignore scratch contents
 * [x] Keep normal files public; hide PT-only tooling in abyss_chat (see its `workspace/docs/ORG_CHANGELOG.md`)
 * [x] Replace stale `widget_test.dart`; `flutter analyze` clean and full `flutter test` passing
+
+## In-place updates, `.hmb` file sharing & cross-device sync (planned 2026-12)
+* [ ] **Smooth in-place Android updates:** Confirm consistent release signing keystore and bump `versionCode` per build so users can install new APKs directly over old ones without uninstalling or losing Hive data.
+* [ ] **Open `.hmb` backup files with Harmony Music:** Add `ACTION_VIEW` / `ACTION_SEND` intent filters in `src/android/app/src/main/AndroidManifest.xml` (and Linux `.desktop` MIME association) + handler in `app_link_controller.dart` so tapping a shared `.hmb` file opens straight into Restore.
+* [ ] **Backup & Restore verification:** Add unit/integration tests for round-tripping playlists, library songs, settings, and download metadata via `.hmb` (plus handle schema version mismatches gracefully).
+* [ ] **Cross-device LAN sync (laptop ↔ phone):** Build an opt-in local Wi-Fi sync flow (one-time QR code + PIN pairing over HTTP with no cloud account) to sync playlists, favorites, and `.hmb` backups directly between Linux/Windows desktop and Android.
+* [ ] **Build safety on 14 GiB RAM laptops:** Keep heavy Android/Gradle builds in GitHub Actions CI (`code_quality.yml` / `release.yml`); if building locally, cap Gradle/Kotlin daemon heap (`-Xmx2048m`) and monitor with `free -h` / `htop` / `btop`.
+
+## Codebase Un-Spaghetti & Optimization Plan (planned 2026-12, tracked in `workspace/docs/REFACTOR_PLAN.md`)
+* [ ] **Phase 0 — Baseline & cleanup:** Remove dead commented-out blocks and document file/member ordering conventions in `docs/README.md`.
+* [ ] **Phase 1 — Stream & Download layer:** Extract shared `src/lib/services/stream_clients/innertube_client.dart` + per-client files (`IOS_PRODUCER`, `VISIONOS`, `TVHTML5`, `IOS`); split `song_tagger.dart` from `downloader.dart`; add `innertube_client_test.dart`.
+* [ ] **Phase 2 — Player & Lyrics decomposition:** Extract `src/lib/ui/player/lyrics_controller.dart` out of `player_controller.dart` (1,412 lines); extract pure `LyricsScorer` from `lyrics_provider.dart`; add `lyrics_scorer_test.dart`.
+* [ ] **Phase 3 — Settings, Playlist, Album & Library UI:** Split `settings_screen.dart` (945 lines) into `sections/` widgets; share header widget between `playlist_screen.dart` & `album_screen.dart`; extract Hive collection helpers from `library_controller.dart`.
+* [ ] **Phase 4 — Cross-platform performance & safety:** `const` constructors, `RepaintBoundary` on heavy animated views, `itemExtent` on long lists, `context.mounted` guards, controller disposal audit, responsive layout checks (`360×800`, `960×1011`, `1280×720`).
+* [ ] **Phase 5 — Lints, docs & deprecation cleanup:** Doc comments on public APIs, fix Issue #3 deprecations (`RadioGroup`, `DialogThemeData.backgroundColor`, `onReorderItem`, unused imports), keep `./run.sh --analyze` and `./run.sh --test` green.

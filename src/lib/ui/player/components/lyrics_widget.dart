@@ -45,8 +45,10 @@ class LyricsWidget extends StatelessWidget {
                   child: LyricsReader(
                     padding: const EdgeInsets.only(left: 5, right: 5),
                     lyricUi: playerController.lyricUi,
-                    position: playerController
-                        .progressBarStatus.value.current.inMilliseconds,
+                    position: (playerController
+                                .progressBarStatus.value.current.inMilliseconds +
+                            playerController.lyricsOffsetMs.value)
+                        .clamp(0, 1 << 30),
                     model: LyricsModelBuilder.create()
                         .bindLyricToMain(
                             playerController.lyrics['synced'].toString())

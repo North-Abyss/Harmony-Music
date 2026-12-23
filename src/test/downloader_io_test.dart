@@ -84,4 +84,52 @@ void main() {
     await server.close();
     await temp.delete(recursive: true);
   });
+
+  test('falls back to finite-range HTTP 206 chunks when server returns 403',
+      () async {
+    final payload = List<int>.generate(2500, (i) => i % 251);
+    final seenRanges = <String>[];
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) {
+      final range = request.headers.value('range');
+      if (range == null || !RegExp(r'^bytes=\d+-\d+$').hasMatch(range)) {
+        request.response.statusCode = HttpStatus.forbidden;
+        request.response.close();
+        return;
+      }
+      seenRanges.add(range);
+      final parts = range.substring(6).split('-');
+      final start = int.parse(parts[0]);
+      final rawEnd = int.parse(parts[1]);
+      final end = rawEnd < payload.length - 1 ? rawEnd : payload.length - 1;
+      final slice = payload.sublist(start, end + 1);
+      request.response.statusCode = HttpStatus.partialContent;
+      request.response.headers.set(
+        'content-range',
+        'bytes $start-$end/${payload.length}',
+      );
+      request.response.headers.contentLength = slice.length;
+      request.response.add(slice);
+      request.response.close();
+    });
+
+    final temp = await Directory.systemTemp.createTemp('hm_download_chunked_');
+    final path = '${temp.path}/song.m4a';
+    final progress = <int>[];
+
+    final result = await SongFileDownloader(chunkSizeBytes: 1000).download(
+      url: 'http://${server.address.host}:${server.port}/audio',
+      destinationPath: path,
+      headers: const {'User-Agent': 'HarmonyTest/1.0'},
+      onProgress: (count, total) => progress.add(count),
+    );
+
+    expect(result.bytes, payload.length);
+    expect(await File(path).readAsBytes(), payload);
+    expect(seenRanges, ['bytes=0-999', 'bytes=1000-1999', 'bytes=2000-2499']);
+    expect(progress.last, payload.length);
+
+    await server.close();
+    await temp.delete(recursive: true);
+  });
 }

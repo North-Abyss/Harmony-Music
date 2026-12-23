@@ -32,6 +32,23 @@ This file tracks ongoing issues, feature requests, and bug reports for faster cl
   - `modification_list.dart`: `onReorder` is deprecated; migrate to `onReorderItem`.
   - `up_next_queue.dart`: `onReorder` is deprecated; migrate to `onReorderItem`.
 
+### 4. Upcoming Android / Flutter Built-in Kotlin & Plugin Deprecations
+- **Priority**: Medium
+- **Status**: Open (Warnings only — build succeeds today)
+- **Description**: Flutter 3.50+ warns that future versions will drop support for older Kotlin Gradle Plugin (KGP) versions and projects/plugins applying KGP directly instead of Built-in Kotlin.
+- **Affected areas**:
+  - Kotlin version `2.4.10` → upgrade to `>= 2.4.20`.
+  - App project `src/android/app/build.gradle` applies `kotlin-android` directly (migrate to Built-in Kotlin).
+  - Third-party plugins applying KGP: `audiotags`, `package_info_plus`, `share_plus`, `terminate_restart`, `wakelock_plus` (upgrade when Built-in Kotlin releases ship).
+  - Obsolete Java `source/target value 8` and deprecated API warnings in third-party plugins (including `app_links 3.5.1`).
+- **Notes**: Current AGP 9.3.1 blockers (`buildConfig`, `ndkVersion = "28.2.13676358"`, plugin `compileSdkVersion 36`, and `-Xmx2048m` heap cap) are already fixed locally.
+
+### 5. YouTube `googlevideo.com` HTTP 403 at Exact 1 MiB Cutoff (`byte 1048576`)
+- **Priority**: High
+- **Status**: Resolved (via `IOS_PRODUCER` client from `yt-dlp` `2026.12.12+`)
+- **Description**: Downloading unsigned streams on `VISIONOS`, `IOS`, `ANDROID`, and stock `/usr/bin/yt-dlp 2026.03.17` returned `HTTP 206` for bytes `0..1048575` (exact 1 MiB) and then `HTTP 403 Forbidden` at byte `1048576`.
+- **Fix**: Fetching the latest `yt-dlp` commits (`origin/master` `525b8eb`) surfaced the new `IOS_PRODUCER` (`0.147.945`, `REQUIRE_JS_PLAYER: False`) client. Live probes on `9aQPAEo_iUI` confirmed `HTTP 206` for `0-65535`, `PAST-1MB` (`1048576-1114111`), and `OPEN-END` (`bytes=0-`). Wired `_fetchIosProducer` as Phase 0 in `src/lib/services/stream_service.dart` alongside chunked 206 fallback (`29/29` tests passing).
+
 ---
 
 ## 🚀 Features

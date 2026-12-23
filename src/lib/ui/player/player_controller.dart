@@ -85,6 +85,8 @@ class PlayerController extends GetxController
   final translatedLyrics =
       <String, dynamic>{"synced": "", "plainLyrics": ""}.obs;
   final showTranslatedLyrics = false.obs;
+  final isTranslating = false.obs;
+  final lyricsOffsetMs = 0.obs;
   ScrollController scrollController = ScrollController();
   final GlobalKey<ScaffoldState> homeScaffoldkey = GlobalKey<ScaffoldState>();
 
@@ -479,7 +481,8 @@ class PlayerController extends GetxController
         if (isRadioModeOn && (currentSong.value!.id == currentQueue.last.id)) {
           await _addRadioContinuation(radioInitiatorItem!);
         }
-        lyrics.value = {"synced": "", "plainLyrics": ""};
+        resetLyricsState();
+        loadLyricsOffset(mediaItem.id);
         showLyricsflag.value = false;
         if (isDesktopLyricsDialogOpen) {
           Navigator.pop(Get.context!);
@@ -972,37 +975,75 @@ class PlayerController extends GetxController
     recentItem = mediaItem;
   }
 
+  /// Clears all cached lyric/translation state for the active track so stale
+  /// translations or search results from a previous song never leak across.
+  void resetLyricsState() {
+    lyrics.value = {"synced": "", "plainLyrics": ""};
+    originalLyrics.value = {"synced": "", "plainLyrics": ""};
+    translatedLyrics.value = {"synced": "", "plainLyrics": ""};
+    showTranslatedLyrics.value = false;
+    isTranslating.value = false;
+    lyricsSearchResults.value = <LyricsResult>[];
+  }
+
+  Future<void> loadLyricsOffset(String songId) async {
+    try {
+      final box = await Hive.openBox('lyricsOffsets');
+      final saved = box.get(songId);
+      if (currentSong.value?.id == songId) {
+        lyricsOffsetMs.value = saved is int ? saved : 0;
+      }
+    } catch (_) {
+      lyricsOffsetMs.value = 0;
+    }
+  }
+
+  Future<void> adjustLyricsOffset(int deltaMs) async {
+    final next = (lyricsOffsetMs.value + deltaMs).clamp(-15000, 15000);
+    lyricsOffsetMs.value = next;
+    final song = currentSong.value;
+    if (song == null) return;
+    try {
+      final box = await Hive.openBox('lyricsOffsets');
+      await box.put(song.id, next);
+    } catch (_) {}
+  }
+
+  Future<void> resetLyricsOffset() async {
+    lyricsOffsetMs.value = 0;
+    final song = currentSong.value;
+    if (song == null) return;
+    try {
+      final box = await Hive.openBox('lyricsOffsets');
+      await box.delete(song.id);
+    } catch (_) {}
+  }
+
   Future<void> showLyrics() async {
     showLyricsflag.value = !showLyricsflag.value;
     if ((lyrics["synced"].isEmpty && lyrics['plainLyrics'].isEmpty) &&
         showLyricsflag.value) {
+      final song = currentSong.value;
+      if (song == null) return;
       isLyricsLoading.value = true;
       try {
         final Map<String, dynamic>? lyricsR =
             await SyncedLyricsService.getSyncedLyrics(
-                currentSong.value!, progressBarStatus.value.total.inSeconds);
+                song, progressBarStatus.value.total.inSeconds);
+        if (currentSong.value?.id != song.id) return;
         if (lyricsR != null) {
-          lyrics.value = lyricsR;
+          originalLyrics.value = Map<String, dynamic>.from(lyricsR);
+          translatedLyrics.value = {"synced": "", "plainLyrics": ""};
+          showTranslatedLyrics.value = false;
+          lyrics.value = Map<String, dynamic>.from(lyricsR);
           isLyricsLoading.value = false;
           return;
         }
 
-        // --- YouTube Fallback Commented Out ---
-        /*
-        final related = await _musicServices.getWatchPlaylist(
-            videoId: currentSong.value!.id, onlyRelated: true);
-        final relatedLyricsId = related['lyrics'];
-        if (relatedLyricsId != null) {
-          final lyrics_ = await _musicServices.getLyrics(relatedLyricsId);
-          lyrics.value = {"synced": "", "plainLyrics": lyrics_};
-        } else {
-          lyrics.value = {"synced": "", "plainLyrics": "NA"};
-        }
-        */
-
         // If not found in lrclib, just set to NA
         lyrics.value = {"synced": "", "plainLyrics": "NA"};
       } catch (e) {
+        if (currentSong.value?.id != song.id) return;
         lyrics.value = {"synced": "", "plainLyrics": "NA"};
       }
       isLyricsLoading.value = false;
@@ -1010,34 +1051,31 @@ class PlayerController extends GetxController
   }
 
   Future<void> reloadLyrics() async {
+    final song = currentSong.value;
+    if (song == null) return;
     isLyricsLoading.value = true;
+    await LyricsTranslationService.instance.clearTranslationsForSong(song.id);
+    translatedLyrics.value = {"synced": "", "plainLyrics": ""};
+    showTranslatedLyrics.value = false;
+    lyricsSearchResults.value = <LyricsResult>[];
     try {
       final Map<String, dynamic>? lyricsR =
           await SyncedLyricsService.getSyncedLyrics(
-              currentSong.value!, progressBarStatus.value.total.inSeconds,
+              song, progressBarStatus.value.total.inSeconds,
               forceReload: true);
+      if (currentSong.value?.id != song.id) return;
       if (lyricsR != null) {
-        lyrics.value = lyricsR;
+        originalLyrics.value = Map<String, dynamic>.from(lyricsR);
+        lyrics.value = Map<String, dynamic>.from(lyricsR);
         isLyricsLoading.value = false;
         return;
       }
 
-      // --- YouTube Fallback Commented Out ---
-      /*
-      final related = await _musicServices.getWatchPlaylist(
-          videoId: currentSong.value!.id, onlyRelated: true);
-      final relatedLyricsId = related['lyrics'];
-      if (relatedLyricsId != null) {
-        final lyrics_ = await _musicServices.getLyrics(relatedLyricsId);
-        lyrics.value = {"synced": "", "plainLyrics": lyrics_};
-      } else {
-        lyrics.value = {"synced": "", "plainLyrics": "NA"};
-      }
-      */
-
-      // If not found in lrclib, just set to NA
+      // If not found in providers, just set to NA
+      resetLyricsState();
       lyrics.value = {"synced": "", "plainLyrics": "NA"};
     } catch (e) {
+      if (currentSong.value?.id != song.id) return;
       lyrics.value = {"synced": "", "plainLyrics": "NA"};
     }
     isLyricsLoading.value = false;
@@ -1062,10 +1100,20 @@ class PlayerController extends GetxController
 
         bool hasTimestamps = fileContent.contains(RegExp(r'\[\d+:\d+\.\d+\]'));
 
-        lyrics.value = {
+        final imported = <String, dynamic>{
           "synced": hasTimestamps ? fileContent : "",
           "plainLyrics": hasTimestamps ? "" : fileContent
         };
+        final song = currentSong.value;
+        if (song != null) {
+          await LyricsTranslationService.instance
+              .clearTranslationsForSong(song.id);
+        }
+        originalLyrics.value = Map<String, dynamic>.from(imported);
+        translatedLyrics.value = {"synced": "", "plainLyrics": ""};
+        showTranslatedLyrics.value = false;
+        lyricsSearchResults.value = <LyricsResult>[];
+        lyrics.value = imported;
         lyricsMode.value = hasTimestamps ? 0 : 1;
       }
     } catch (e) {
@@ -1085,29 +1133,53 @@ class PlayerController extends GetxController
     final song = currentSong.value;
     if (song == null) return;
     final current = Map<String, dynamic>.from(lyrics);
-    final sourceText = (current["synced"] as String? ?? '').isNotEmpty
-        ? current["synced"] as String
-        : (current["plainLyrics"] as String? ?? '');
-    if (sourceText.trim().isEmpty || sourceText.trim() == 'NA') return;
+    final rawSynced = (current["synced"] as String? ?? '').trim();
+    final rawPlain = (current["plainLyrics"] as String? ?? '').trim();
+    final hasSynced = rawSynced.isNotEmpty && rawSynced != 'NA';
+    final hasPlain = rawPlain.isNotEmpty && rawPlain != 'NA';
+    if (!hasSynced && !hasPlain) return;
 
+    if (isTranslating.isTrue) return;
     final target =
         Get.find<SettingsScreenController>().translationLanguage.value;
-    isLyricsLoading.value = true;
+    // Translate in the background so original lyrics remain visible & usable.
+    isTranslating.value = true;
     try {
       final service = LyricsTranslationService.instance;
-      final translated = await service.translateLyrics(
-        sourceText,
-        songId: song.id,
-        target: target,
-      );
-      if (translated != null && translated.isNotEmpty) {
-        final isSynced = RegExp(r'\[\d{1,2}:\d{2}').hasMatch(sourceText);
-        final translatedMap = isSynced
-            ? <String, dynamic>{
-                "synced": translated,
-                "plainLyrics": current["plainLyrics"] ?? ''
-              }
-            : <String, dynamic>{"synced": '', "plainLyrics": translated};
+      String translatedSynced = '';
+      String translatedPlain = '';
+
+      if (hasSynced) {
+        translatedSynced = await service.translateLyrics(
+              rawSynced,
+              songId: '${song.id}_synced',
+              target: target,
+            ) ??
+            '';
+        if (currentSong.value?.id != song.id) return;
+      }
+
+      if (hasPlain) {
+        translatedPlain = await service.translateLyrics(
+              rawPlain,
+              songId: '${song.id}_plain',
+              target: target,
+            ) ??
+            '';
+        if (currentSong.value?.id != song.id) return;
+      } else if (translatedSynced.isNotEmpty) {
+        // Derive plain translated text by stripping LRC timestamps so Plain mode
+        // is also translated when only synced lyrics were available.
+        translatedPlain = translatedSynced
+            .replaceAll(RegExp(r'\[\d{1,2}:\d{2}(?:\.\d+)?\]\s*'), '')
+            .trim();
+      }
+
+      if (translatedSynced.isNotEmpty || translatedPlain.isNotEmpty) {
+        final translatedMap = <String, dynamic>{
+          "synced": translatedSynced,
+          "plainLyrics": translatedPlain.isNotEmpty ? translatedPlain : rawPlain,
+        };
 
         // Keep a snapshot so the user can switch back to the original.
         if (!showTranslatedLyrics.value) {
@@ -1116,7 +1188,15 @@ class PlayerController extends GetxController
         translatedLyrics.value = translatedMap;
         showTranslatedLyrics.value = true;
         lyrics.value = Map<String, dynamic>.from(translatedMap);
-        lyricsMode.value = isSynced ? 0 : 1;
+
+        // Preserve the user's current Synced/Plain mode whenever possible.
+        if (lyricsMode.value == 1 && translatedPlain.isNotEmpty) {
+          lyricsMode.value = 1;
+        } else if (translatedSynced.isNotEmpty) {
+          lyricsMode.value = 0;
+        } else {
+          lyricsMode.value = 1;
+        }
 
         // Put the translated variant in the search list and cache it.
         final variant = LyricsResult(
@@ -1132,10 +1212,11 @@ class PlayerController extends GetxController
         if (!lyricsSearchResults.any(
           (item) => item.providerId == variant.providerId,
         )) {
-          lyricsSearchResults.add(variant);
+          lyricsSearchResults.value = [...lyricsSearchResults, variant];
         }
       }
     } catch (error) {
+      if (currentSong.value?.id != song.id) return;
       final status = error is DioException ? error.response?.statusCode : null;
       final details = error is DioException
           ? 'HTTP $status ${error.requestOptions.uri}'
@@ -1149,7 +1230,9 @@ class PlayerController extends GetxController
         ));
       }
     } finally {
-      isLyricsLoading.value = false;
+      if (currentSong.value?.id == song.id) {
+        isTranslating.value = false;
+      }
     }
   }
 
@@ -1173,7 +1256,14 @@ class PlayerController extends GetxController
       showTranslatedLyrics.value ? translatedLyrics : originalLyrics,
     );
     lyrics.value = Map<String, dynamic>.from(next);
-    lyricsMode.value = (next["synced"] as String? ?? '').trim().isEmpty ? 1 : 0;
+    // Only force a mode switch if the currently active mode has no text.
+    final activeHasText = lyricsMode.value == 0
+        ? (next["synced"] as String? ?? '').trim().isNotEmpty
+        : (next["plainLyrics"] as String? ?? '').trim().isNotEmpty;
+    if (!activeHasText) {
+      lyricsMode.value =
+          (next["synced"] as String? ?? '').trim().isEmpty ? 1 : 0;
+    }
   }
 
   /// Selects the lyrics provider and refreshes the current track.
@@ -1218,6 +1308,9 @@ class PlayerController extends GetxController
     lyrics.value = selected;
     lyricsMode.value = result.synced.trim().isEmpty ? 1 : 0;
     final song = currentSong.value;
+    if (!result.providerId.startsWith('translated_') && song != null) {
+      await LyricsTranslationService.instance.clearTranslationsForSong(song.id);
+    }
     if (song != null) {
       await LyricsService.instance.cacheLyrics(song.id, result);
     }

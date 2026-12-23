@@ -122,16 +122,105 @@ void main() {
     expect(refreshed?['plainLyrics'], 'Result 2');
     expect(call, 2);
   });
+
+  test('searchLyrics ranks exact artist and title match first', () async {
+    final provider = _StubProvider(
+      id: 'lrclib',
+      result: null,
+      searchResults: [
+        LyricsResult(
+          synced: '[00:01.00] wrong 1',
+          plain: 'wrong 1',
+          providerId: 'lrclib',
+          trackName: 'Stay (Contemporary)',
+          artistName: "Shakespeare's Sister",
+          duration: 326,
+        ),
+        LyricsResult(
+          synced: '[00:01.00] wrong 2',
+          plain: 'wrong 2',
+          providerId: 'lrclib',
+          trackName: 'All Of Me (Rumba - Contemporary)',
+          artistName: 'John Legend',
+          duration: 325,
+        ),
+        LyricsResult(
+          synced: '[00:01.00] exact',
+          plain: 'exact',
+          providerId: 'lrclib',
+          trackName: 'コンテンポラリーダンス - Contemporary Dance',
+          artistName: 'PompadollS',
+          duration: 247,
+        ),
+      ],
+    );
+    final service = LyricsService(providers: [provider]);
+    final results = await service.searchLyrics(
+      const TrackQuery(
+        id: '9aQPAEo_iUI',
+        title: 'コンテンポラリーダンス - Contemporary Dance',
+        artist: 'PompadollS',
+        durationSeconds: 247,
+      ),
+    );
+
+    expect(results.first.artistName, 'PompadollS');
+    expect(results.first.trackName, contains('Contemporary Dance'));
+  });
+
+  test('searchLyrics always places original matches before translated copies',
+      () async {
+    final provider = _StubProvider(
+      id: 'lrclib',
+      result: null,
+      searchResults: [
+        LyricsResult(
+          synced: '[00:01.00] translated',
+          plain: 'translated',
+          providerId: 'translated_mymemory_en',
+          trackName: 'コンテンポラリーダンス - Contemporary Dance',
+          artistName: 'PompadollS',
+          duration: 247,
+        ),
+        LyricsResult(
+          synced: '[00:01.00] original',
+          plain: 'original',
+          providerId: 'lrclib',
+          trackName: 'contemporary dance',
+          artistName: 'Other Artist',
+          duration: 200,
+        ),
+      ],
+    );
+    final service = LyricsService(providers: [provider]);
+    final results = await service.searchLyrics(
+      const TrackQuery(
+        id: '9aQPAEo_iUI',
+        title: 'コンテンポラリーダンス - Contemporary Dance',
+        artist: 'PompadollS',
+        durationSeconds: 247,
+      ),
+    );
+
+    expect(results.first.providerId, 'lrclib');
+    expect(results.last.providerId, startsWith('translated_'));
+  });
 }
 
 class _StubProvider implements LyricsProvider {
-  _StubProvider({required this.id, required this.result, this.onFetch});
+  _StubProvider({
+    required this.id,
+    required this.result,
+    this.onFetch,
+    this.searchResults = const [],
+  });
 
   @override
   final String id;
 
   final LyricsResult? result;
   final LyricsResult? Function()? onFetch;
+  final List<LyricsResult> searchResults;
   int calls = 0;
 
   @override
@@ -140,7 +229,7 @@ class _StubProvider implements LyricsProvider {
   @override
   Future<List<LyricsResult>> search(TrackQuery query,
       {String? queryText}) async {
-    return const [];
+    return searchResults;
   }
 
   @override

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:hive/hive.dart';
 
@@ -264,6 +266,117 @@ class LyricsOvhProvider implements LyricsProvider {
   }
 }
 
+/// KuGou — strong Japanese/Korean/Chinese/Anime synced LRC catalog.
+///
+/// WHAT: Searches `lyrics.kugou.com/search` and decodes base64 LRC payloads
+/// from `lyrics.kugou.com/download`.
+/// WHY: Covers tracks like Japanese/indie releases where LRCLib has 0 matches.
+class KugouProvider implements LyricsProvider {
+  KugouProvider({Dio? dio}) : _dio = dio ?? Dio();
+
+  final Dio _dio;
+
+  @override
+  String get id => 'kugou';
+
+  @override
+  String get displayName => 'KuGou';
+
+  @override
+  Future<List<LyricsResult>> search(
+    TrackQuery query, {
+    String? queryText,
+  }) async {
+    final keyword = (queryText ?? '${query.artist ?? ''} ${query.title}').trim();
+    if (keyword.isEmpty) return const [];
+    try {
+      final response = await _dio.get(
+        'http://lyrics.kugou.com/search',
+        queryParameters: {
+          'ver': '1',
+          'man': 'yes',
+          'client': 'pc',
+          'keyword': keyword,
+        },
+        options: Options(
+          headers: const {'User-Agent': 'Mozilla/5.0'},
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+        ),
+      );
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      final candidates =
+          data is Map ? (data['candidates'] as List?) ?? const [] : const [];
+      final results = <LyricsResult>[];
+      for (final raw in candidates.take(4)) {
+        if (raw is! Map) continue;
+        final cid = raw['id']?.toString() ?? '';
+        final accesskey = raw['accesskey']?.toString() ?? '';
+        if (cid.isEmpty || accesskey.isEmpty) continue;
+        final lrc = await _downloadLrc(cid, accesskey);
+        if (lrc == null || lrc.trim().isEmpty) continue;
+        final plain = lrc
+            .replaceAll(RegExp(r'\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]'), '')
+            .trim();
+        results.add(LyricsResult(
+          synced: LyricsText.sanitize(lrc),
+          plain: LyricsText.sanitize(plain),
+          providerId: id,
+          trackName: raw['song']?.toString(),
+          artistName: raw['singer']?.toString(),
+          duration: ((raw['duration'] as num?)?.toInt() ?? 0) ~/ 1000,
+        ));
+      }
+      return results;
+    } on DioException catch (error) {
+      printERROR(
+        'KuGou search failed (${error.response?.statusCode}): ${error.message}',
+      );
+      return const [];
+    } catch (error) {
+      printERROR('KuGou parse failed: $error');
+      return const [];
+    }
+  }
+
+  @override
+  Future<LyricsResult?> fetch(TrackQuery query) async {
+    final results = await search(query);
+    return results.isEmpty ? null : results.first;
+  }
+
+  Future<String?> _downloadLrc(String id, String accesskey) async {
+    try {
+      final response = await _dio.get(
+        'http://lyrics.kugou.com/download',
+        queryParameters: {
+          'ver': '1',
+          'client': 'pc',
+          'id': id,
+          'accesskey': accesskey,
+          'fmt': 'lrc',
+          'charset': 'utf8',
+        },
+        options: Options(
+          headers: const {'User-Agent': 'Mozilla/5.0'},
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+        ),
+      );
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      final content = data is Map ? data['content']?.toString() : null;
+      if (content == null || content.isEmpty) return null;
+      return utf8.decode(base64Decode(content), allowMalformed: true);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
 /// Ordered lyrics lookup with Hive caching.
 ///
 /// WHAT: Tries each enabled provider in order, caches the first non-empty
@@ -272,7 +385,8 @@ class LyricsOvhProvider implements LyricsProvider {
 /// that returned without closing Hive.
 class LyricsService {
   LyricsService({List<LyricsProvider>? providers})
-      : _providers = providers ?? [LrclibProvider(), LyricsOvhProvider()];
+      : _providers = providers ??
+            [LrclibProvider(), KugouProvider(), LyricsOvhProvider()];
 
   static final instance = LyricsService();
 
@@ -353,28 +467,79 @@ class LyricsService {
 
     if (songId != null) {
       final box = await Hive.openBox('lyrics');
-      try {
-        for (final key in box.keys) {
-          if (key is String && key.startsWith('${songId}_')) {
-            final cached = box.get(key);
-            if (cached is Map) matches.add(_resultFromMap(cached));
-          }
+      // Include the primary cached original entry (keyed by bare songId) too.
+      final primaryCached = box.get(songId);
+      if (primaryCached is Map) matches.add(_resultFromMap(primaryCached));
+      for (final key in box.keys) {
+        if (key is String && key.startsWith('${songId}_')) {
+          final cached = box.get(key);
+          if (cached is Map) matches.add(_resultFromMap(cached));
         }
-      } finally {
-        if (box.isOpen) await box.close();
       }
     }
 
     final seen = <String>{};
-    return matches
+    final deduped = matches
         .where(
           (result) => seen.add(
             '${result.providerId}|${result.trackName}|${result.artistName}|'
             '${result.synced.hashCode}|${result.plain.hashCode}',
           ),
         )
-        .take(10)
-        .toList(growable: false);
+        .toList();
+
+    int scoreMatch(LyricsResult r) {
+      var score = 0;
+      final qTitle = query.title.trim().toLowerCase();
+      final qArtist = (query.artist ?? '').trim().toLowerCase();
+      final rTitle = (r.trackName ?? '').trim().toLowerCase();
+      final rArtist = (r.artistName ?? '').trim().toLowerCase();
+
+      if (qArtist.isNotEmpty && rArtist.isNotEmpty) {
+        if (rArtist == qArtist) {
+          score += 50;
+        } else if (rArtist.contains(qArtist) || qArtist.contains(rArtist)) {
+          score += 35;
+        }
+      }
+      if (qTitle.isNotEmpty && rTitle.isNotEmpty) {
+        if (rTitle == qTitle) {
+          score += 45;
+        } else if (rTitle.contains(qTitle) || qTitle.contains(rTitle)) {
+          score += 25;
+        } else {
+          // Partial title split match (e.g. "JP Title - EN Title")
+          for (final part in qTitle.split(RegExp(r'\s*[-–—/|]\s*'))) {
+            final clean = part.trim();
+            if (clean.length >= 3 && rTitle.contains(clean)) {
+              score += 20;
+              break;
+            }
+          }
+        }
+      }
+      if (query.durationSeconds > 0 && r.duration != null && r.duration! > 0) {
+        final diff = (query.durationSeconds - r.duration!).abs();
+        if (diff <= 3) {
+          score += 20;
+        } else if (diff <= 10) {
+          score += 10;
+        }
+      }
+      if (r.synced.trim().isNotEmpty) score += 8;
+      // Keep original lyrics slightly ahead of cached translated variants.
+      if (!r.providerId.startsWith('translated_')) score += 5;
+      return score;
+    }
+
+    deduped.sort((a, b) {
+      // Always show original (untranslated) lyrics strictly before translated copies.
+      final aTranslated = a.providerId.startsWith('translated_') ? 1 : 0;
+      final bTranslated = b.providerId.startsWith('translated_') ? 1 : 0;
+      if (aTranslated != bTranslated) return aTranslated.compareTo(bTranslated);
+      return scoreMatch(b).compareTo(scoreMatch(a));
+    });
+    return deduped.take(10).toList();
   }
 
   LyricsResult _resultFromMap(Map data) => LyricsResult(
@@ -391,11 +556,7 @@ class LyricsService {
   /// Persists a user-selected match so it survives the next reload.
   Future<void> cacheLyrics(String songId, LyricsResult result) async {
     final box = await Hive.openBox('lyrics');
-    try {
-      await box.put('${songId}_${result.providerId}', result.toMap());
-    } finally {
-      if (box.isOpen) await box.close();
-    }
+    await box.put('${songId}_${result.providerId}', result.toMap());
   }
 
   Map<String, dynamic> _sanitizedMap(dynamic cached) {

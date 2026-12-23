@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:harmonymusic/services/app_log_service.dart';
 import 'package:harmonymusic/services/export_service.dart';
 import 'package:harmonymusic/services/permission_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../utils/update_check_flag_file.dart';
 import '/services/piped_service.dart';
@@ -21,7 +23,7 @@ import '/ui/utils/theme_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 class SettingsScreenController extends GetxController {
-  late String _supportDir;
+  String _supportDir = '';
   final cacheSongs = false.obs;
   final setBox = Hive.box("AppPrefs");
   final themeModetype = ThemeType.dynamic.obs;
@@ -55,14 +57,22 @@ class SettingsScreenController extends GetxController {
   void onInit() {
     _setInitValue();
     if (updateCheckFlag) _checkNewVersion();
-    _createInAppSongDownDir();
     super.onInit();
   }
 
   get currentVision => currentVersion;
   get isCurrentPathsupportDownDir =>
+      _supportDir.isNotEmpty &&
       "$_supportDir/Music" == downloadLocationPath.toString();
   String get supportDirPath => _supportDir;
+
+  Future<String> ensureSupportDir() async {
+    if (_supportDir.isEmpty) {
+      _supportDir = (await getApplicationSupportDirectory()).path;
+      await AppLogService.instance.init(_supportDir);
+    }
+    return _supportDir;
+  }
 
   _checkNewVersion() {
     newVersionCheck(currentVersion)
@@ -70,12 +80,12 @@ class SettingsScreenController extends GetxController {
   }
 
   Future<String> _createInAppSongDownDir() async {
-    _supportDir = (await getApplicationSupportDirectory()).path;
-    final directory = Directory("$_supportDir/Music/");
+    final supportDir = await ensureSupportDir();
+    final directory = Directory("$supportDir/Music/");
     if (!await directory.exists()) {
       await directory.create(recursive: true);
     }
-    return "$_supportDir/Music";
+    return "$supportDir/Music";
   }
 
   Future<void> _setInitValue() async {
@@ -108,11 +118,12 @@ class SettingsScreenController extends GetxController {
     backgroundPlayEnabled.value = setBox.get("backgroundPlayEnabled") ?? true;
     keepScreenAwake.value =
         setBox.get("keepScreenAwake") ?? GetPlatform.isDesktop ? true : false;
+    final defaultDownloadPath = await _createInAppSongDownDir();
     final downloadPath =
-        setBox.get('downloadLocationPath') ?? await _createInAppSongDownDir();
+        setBox.get('downloadLocationPath') ?? defaultDownloadPath;
     downloadLocationPath.value =
         (isDesktop && downloadPath.contains("emulated"))
-            ? await _createInAppSongDownDir()
+            ? defaultDownloadPath
             : downloadPath;
 
     final savedExportPath = setBox.get("exportLocationPath");
@@ -254,6 +265,63 @@ class SettingsScreenController extends GetxController {
     final defaultPath = "$_supportDir/Music";
     setBox.put("downloadLocationPath", defaultPath);
     downloadLocationPath.value = defaultPath;
+  }
+
+  /// Exports buffered/persisted diagnostic logs to the export directory and
+  /// opens the platform share sheet on mobile devices.
+  Future<File?> exportDiagnosticLogs() async {
+    try {
+      final file = await AppLogService.instance.exportLogs(
+        targetDirectory: exportLocationPath.value,
+        appVersion: currentVersion,
+      );
+      printINFO('Exported diagnostic logs to ${file.path}');
+      if (Get.context != null) {
+        ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
+          Get.context!,
+          'Logs saved: ${file.path}',
+          size: SanckBarSize.BIG,
+          duration: const Duration(seconds: 4),
+          top: !GetPlatform.isDesktop,
+        ));
+      }
+      if (!GetPlatform.isDesktop) {
+        try {
+          await Share.shareXFiles(
+            [XFile(file.path)],
+            subject: 'Harmony Music Diagnostic Logs',
+          );
+        } catch (shareErr) {
+          printWarning('Share sheet unavailable for logs: $shareErr');
+        }
+      }
+      return file;
+    } catch (error) {
+      printERROR('Failed to export diagnostic logs: $error');
+      if (Get.context != null) {
+        ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
+          Get.context!,
+          'Failed to export logs: $error',
+          size: SanckBarSize.BIG,
+          duration: const Duration(seconds: 3),
+          top: !GetPlatform.isDesktop,
+        ));
+      }
+      return null;
+    }
+  }
+
+  Future<void> clearDiagnosticLogs() async {
+    await AppLogService.instance.clear();
+    if (Get.context != null) {
+      ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
+        Get.context!,
+        'Diagnostic logs cleared',
+        size: SanckBarSize.BIG,
+        duration: const Duration(seconds: 2),
+        top: !GetPlatform.isDesktop,
+      ));
+    }
   }
 
   void onThemeChange(dynamic val) {

@@ -8,6 +8,7 @@
             "name": "harmonymusic",
             "request": "launch",
             "type": "dart",
+            "cwd": "src",
             "toolArgs": [
                 // "--enable-impeller",
             ],
@@ -16,6 +17,7 @@
             "name": "harmonymusic (profile mode)",
             "request": "launch",
             "type": "dart",
+            "cwd": "src",
             "flutterMode": "profile",
             "toolArgs": [
                 // "--enable-impeller",
@@ -25,6 +27,7 @@
             "name": "harmonymusic (release mode)",
             "request": "launch",
             "type": "dart",
+            "cwd": "src",
             "flutterMode": "release",
             "toolArgs": [
                 // "--enable-impeller",

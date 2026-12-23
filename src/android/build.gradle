@@ -12,6 +12,22 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(':app')
 }
+subprojects {
+    if (project.name != 'app') {
+        def applyCompileSdk = { proj ->
+            if (proj.hasProperty('android')) {
+                proj.android {
+                    compileSdkVersion 36
+                }
+            }
+        }
+        if (project.state.executed) {
+            applyCompileSdk(project)
+        } else {
+            project.afterEvaluate { applyCompileSdk(project) }
+        }
+    }
+}
 
 tasks.register("clean", Delete) {
     delete rootProject.buildDir

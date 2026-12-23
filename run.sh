@@ -37,6 +37,7 @@ show_help() {
   echo "  -q, --quiet           Compact test output (default)"
   echo "  --verbose             Expanded test output (one line per test)"
   echo "  --analyze             Run flutter analyze"
+  echo "  --pub-get             Run flutter pub get in src/"
   echo "  --build [target]      Build release (linux by default; apk|linux|windows|web|macos)"
   echo "  --clean               Remove Flutter build artifacts (flutter clean)"
   echo "  -h, --help            Show this help"
@@ -100,6 +101,7 @@ while [[ "$#" -gt 0 ]]; do
     -q|--quiet) QUIET=true; shift ;;
     --verbose) VERBOSE=true; shift ;;
     --analyze) MODE="analyze"; shift ;;
+    --pub-get|pub-get) MODE="pub-get"; shift ;;
     --devices) MODE="devices"; shift ;;
     --build)
       MODE="build"
@@ -115,6 +117,10 @@ case "$MODE" in
   analyze)
     echo -e "${GREEN}Running flutter analyze${NC}"
     flutter analyze
+    ;;
+  pub-get)
+    echo -e "${GREEN}Running flutter pub get in src/${NC}"
+    flutter pub get
     ;;
   build)
     echo -e "${GREEN}Building release target: ${TARGET}${NC}"
@@ -150,7 +156,12 @@ case "$MODE" in
             dev_index=$((dev_index + 1))
           fi
         done < <(flutter devices 2>/dev/null || true)
-        read -r -p "Select [0..$((dev_index - 1))] or device id (Enter for $default_device): " choice
+        if (( dev_index > 0 )); then
+          read -r -p "Select [0..$((dev_index - 1))] or device id (Enter for $default_device): " choice
+        else
+          echo "  (no devices detected)"
+          choice=""
+        fi
         if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice >= 0 && choice < dev_index )); then
           DEVICE="${dev_ids[$choice]}"
         elif [[ -n "$choice" ]]; then

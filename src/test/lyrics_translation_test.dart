@@ -109,6 +109,47 @@ void main() {
     );
     expect(await second.translateLyrics(lyrics, songId: 'song-1'), translated);
   });
+
+  test('MyMemoryProvider keeps original line on DISTINCT LANGUAGES error',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({
+        'responseStatus': 403,
+        'responseData': {
+          'translatedText': 'PLEASE SELECT TWO DISTINCT LANGUAGES',
+        },
+      }));
+      request.response.close();
+    });
+
+    final provider = MyMemoryProvider(
+      endpoint: 'http://${server.address.host}:${server.port}/get',
+    );
+    final result = await provider.translateLines(
+      ['Already English lyric'],
+      source: 'auto',
+      target: 'en',
+    );
+    expect(result, ['Already English lyric']);
+    await server.close();
+  });
+
+  test('clearTranslationsForSong removes stale synced and plain cache entries',
+      () async {
+    final service = LyricsTranslationService(
+      provider: _PrefixTranslationProvider(),
+    );
+    await service.translateLyrics('Hello', songId: 'song-gc_synced');
+    await service.translateLyrics('World', songId: 'song-gc_plain');
+
+    final box = await Hive.openBox('lyricsTranslations');
+    expect(box.keys.any((k) => '$k'.startsWith('song-gc_')), isTrue);
+
+    await service.clearTranslationsForSong('song-gc');
+    expect(box.keys.any((k) => '$k'.startsWith('song-gc_')), isFalse);
+  });
 }
 
 class _PrefixTranslationProvider implements TranslationProvider {

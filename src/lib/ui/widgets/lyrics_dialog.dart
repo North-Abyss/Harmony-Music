@@ -20,7 +20,9 @@ class LyricsDialog extends StatelessWidget {
           child: LyricsSwitch(),
         ),
         Expanded(
-          child: LyricsWidget(padding: EdgeInsets.symmetric(vertical: 40))
+          child: ClipRect(
+            child: LyricsWidget(padding: EdgeInsets.symmetric(vertical: 24, horizontal: 16)),
+          ),
         ),
       ]),
     );

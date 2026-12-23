@@ -18,7 +18,10 @@ class StreamProvider {
     this.streamHeaders,
   });
 
-  static Future<StreamProvider> fetch(String videoId) async {
+  static Future<StreamProvider> fetch(
+    String videoId, {
+    bool skipVisionOs = false,
+  }) async {
     // 1. Strip MPED prefix if present
     String cleanId = videoId;
     if (cleanId.startsWith("MPED")) {
@@ -27,18 +30,35 @@ class StreamProvider {
     
     String lastStatusMsg = "Unknown error occurred";
 
-    // Phase 1: yt-dlp VISIONOS Client with YouTube Session (Primary Pipeline)
+    // Phase 0: yt-dlp 2026.12+ IOS_PRODUCER client (direct mp4a/itag=140 URLs,
+    // no JS player or PoToken required; bypasses the 1 MiB 403 cutoff).
     try {
-      final visionOsRes = await _fetchVisionOs(videoId: cleanId);
-      if (visionOsRes != null && visionOsRes.playable) {
-        return visionOsRes;
+      final iosProducerRes = await _fetchIosProducer(videoId: cleanId);
+      if (iosProducerRes != null && iosProducerRes.playable) {
+        return iosProducerRes;
       }
-      if (visionOsRes != null) {
-        lastStatusMsg = visionOsRes.statusMSG;
+      if (iosProducerRes != null) {
+        lastStatusMsg = iosProducerRes.statusMSG;
       }
     } catch (e) {
-      printINFO("VISIONOS pipeline error: $e");
-      lastStatusMsg = "VISIONOS: $e";
+      printINFO("IOS_PRODUCER pipeline error: $e");
+      lastStatusMsg = "IOS_PRODUCER: $e";
+    }
+
+    // Phase 1: yt-dlp VISIONOS Client with YouTube Session (Fallback)
+    if (!skipVisionOs) {
+      try {
+        final visionOsRes = await _fetchVisionOs(videoId: cleanId);
+        if (visionOsRes != null && visionOsRes.playable) {
+          return visionOsRes;
+        }
+        if (visionOsRes != null) {
+          lastStatusMsg = visionOsRes.statusMSG;
+        }
+      } catch (e) {
+        printINFO("VISIONOS pipeline error: $e");
+        lastStatusMsg = "VISIONOS: $e";
+      }
     }
 
     // Phase 1.5: yt-dlp TVHTML5 Client (Samsung TV Fallback)
@@ -52,6 +72,19 @@ class StreamProvider {
       }
     } catch (e) {
       printINFO("TVHTML5 pipeline error: $e");
+    }
+
+    // Phase 1.75: IOS InnerTube client (serves direct URLs with HTTP 206 chunks)
+    try {
+      final iosRes = await _fetchIos(videoId: cleanId);
+      if (iosRes != null && iosRes.playable) {
+        return iosRes;
+      }
+      if (iosRes != null) {
+        lastStatusMsg = iosRes.statusMSG;
+      }
+    } catch (e) {
+      printINFO("IOS pipeline error: $e");
     }
 
     String visitorId = '';
@@ -145,6 +178,171 @@ class StreamProvider {
 
     return StreamProvider(playable: false, statusMSG: lastStatusMsg);
 
+  }
+
+  /// Fetches direct `mp4a` audio streams via YouTube's `IOS_PRODUCER` client
+  /// (introduced in yt-dlp 2026.12+ as `ios_producer`).
+  ///
+  /// Requires no JS deciphering or PoToken and serves full-track `HTTP 200/206`
+  /// streams past the 1 MiB cutoff that blocks unsigned `VISIONOS`/`IOS`/`ANDROID`.
+  static Future<StreamProvider?> _fetchIosProducer({
+    required String videoId,
+  }) async {
+    const iosProducerUa =
+        'com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)';
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final payload = jsonEncode({
+        'videoId': videoId,
+        'context': {
+          'client': {
+            'clientName': 'IOS_PRODUCER',
+            'clientVersion': '0.147.945',
+            'osName': 'iPhone',
+            'osVersion': '18.3.2.22D82',
+            'deviceMake': 'Apple',
+            'deviceModel': 'iPhone16,2',
+            'hl': 'en',
+            'gl': 'US',
+          },
+        },
+        'contentCheckOk': true,
+        'racyCheckOk': true,
+      });
+      final request = await client.postUrl(
+        Uri.parse(
+            'https://www.youtube.com/youtubei/v1/player?prettyPrint=false'),
+      );
+      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      request.headers.set(HttpHeaders.userAgentHeader, iosProducerUa);
+      request.headers.set('Origin', 'https://www.youtube.com');
+      request.add(utf8.encode(payload));
+
+      final response =
+          await request.close().timeout(const Duration(seconds: 10));
+      final body = await utf8.decoder.bind(response).join();
+      if (response.statusCode == 200) {
+        final data = jsonDecode(body);
+        if (data is Map) {
+          final adaptive =
+              (data['streamingData']?['adaptiveFormats'] as List?) ??
+                  const <dynamic>[];
+          final audioFormats = <Audio>[];
+          for (final raw in adaptive) {
+            if (raw is! Map) continue;
+            final mime = raw['mimeType']?.toString() ?? '';
+            final url = raw['url']?.toString() ?? '';
+            if (!mime.startsWith('audio/') || url.isEmpty) continue;
+            audioFormats.add(Audio(
+              itag: int.tryParse('${raw['itag']}') ?? 0,
+              audioCodec: mime.contains('mp4') ? Codec.mp4a : Codec.opus,
+              bitrate: int.tryParse('${raw['bitrate']}') ?? 0,
+              duration: int.tryParse('${raw['approxDurationMs']}') ?? 0,
+              loudnessDb: (raw['loudnessDb'] as num?)?.toDouble() ?? 0.0,
+              url: url,
+              size: int.tryParse('${raw['contentLength']}') ?? 0,
+            ));
+          }
+          if (audioFormats.isNotEmpty) {
+            printINFO(
+                'InnerTube IOS_PRODUCER fetched ${audioFormats.length} streams successfully');
+            return StreamProvider(
+              playable: true,
+              statusMSG: 'OK',
+              audioFormats: audioFormats,
+              streamHeaders: const {
+                'User-Agent': iosProducerUa,
+              },
+            );
+          }
+        }
+      }
+      return null;
+    } catch (e) {
+      printINFO('InnerTube IOS_PRODUCER Exception: $e');
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static Future<StreamProvider?> _fetchIos({required String videoId}) async {
+    const iosUa =
+        'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)';
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final payload = jsonEncode({
+        'videoId': videoId,
+        'context': {
+          'client': {
+            'clientName': 'IOS',
+            'clientVersion': '20.10.4',
+            'osName': 'iPhone',
+            'osVersion': '18.3.2.22D82',
+            'deviceMake': 'Apple',
+            'deviceModel': 'iPhone16,2',
+            'hl': 'en',
+            'gl': 'US',
+          },
+        },
+        'contentCheckOk': true,
+        'racyCheckOk': true,
+      });
+      final request = await client.postUrl(
+        Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'),
+      );
+      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      request.headers.set(HttpHeaders.userAgentHeader, iosUa);
+      request.headers.set('Origin', 'https://www.youtube.com');
+      request.add(utf8.encode(payload));
+
+      final response =
+          await request.close().timeout(const Duration(seconds: 10));
+      final body = await utf8.decoder.bind(response).join();
+      if (response.statusCode == 200) {
+        final data = jsonDecode(body);
+        if (data is Map) {
+          final adaptive = (data['streamingData']?['adaptiveFormats'] as List?) ??
+              const <dynamic>[];
+          final audioFormats = <Audio>[];
+          for (final raw in adaptive) {
+            if (raw is! Map) continue;
+            final mime = raw['mimeType']?.toString() ?? '';
+            final url = raw['url']?.toString() ?? '';
+            if (!mime.startsWith('audio/') || url.isEmpty) continue;
+            audioFormats.add(Audio(
+              itag: int.tryParse('${raw['itag']}') ?? 0,
+              audioCodec: mime.contains('mp4') ? Codec.mp4a : Codec.opus,
+              bitrate: int.tryParse('${raw['bitrate']}') ?? 0,
+              duration: int.tryParse('${raw['approxDurationMs']}') ?? 0,
+              loudnessDb: (raw['loudnessDb'] as num?)?.toDouble() ?? 0.0,
+              url: url,
+              size: int.tryParse('${raw['contentLength']}') ?? 0,
+            ));
+          }
+          if (audioFormats.isNotEmpty) {
+            printINFO(
+                'InnerTube IOS fetched ${audioFormats.length} streams successfully');
+            return StreamProvider(
+              playable: true,
+              statusMSG: 'OK',
+              audioFormats: audioFormats,
+              streamHeaders: const {
+                'User-Agent': iosUa,
+              },
+            );
+          }
+        }
+      }
+      return null;
+    } catch (e) {
+      printINFO('InnerTube IOS Exception: $e');
+      return null;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   static Future<StreamProvider?> _fetchVisionOs({

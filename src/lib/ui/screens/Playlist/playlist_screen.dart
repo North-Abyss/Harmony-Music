@@ -100,6 +100,11 @@ class PlaylistScreen extends StatelessWidget {
                               fit: landscape ? BoxFit.fitHeight : BoxFit.cover,
                               width: landscape ? null : size.width,
                               height: landscape ? size.height : size.width,
+                              errorWidget: (context, url, error) => Container(
+                                width: landscape ? null : size.width,
+                                height: landscape ? size.height : size.width,
+                                color: Theme.of(context).colorScheme.surface,
+                              ),
                             ),
                           ),
                         );
@@ -594,10 +599,16 @@ class PlaylistScreen extends StatelessWidget {
                                     return SizedBox(
                                       height: playlistController
                                           .heightAnimation.value,
-                                      child: Transform.scale(
-                                        scale: playlistController
-                                            .scaleAnimation.value,
-                                        child: child,
+                                      child: ClipRect(
+                                        child: Transform.scale(
+                                          scale: playlistController
+                                              .scaleAnimation.value,
+                                          child: SingleChildScrollView(
+                                            physics:
+                                                const NeverScrollableScrollPhysics(),
+                                            child: child,
+                                          ),
+                                        ),
                                       ),
                                     );
                                   },
@@ -605,6 +616,7 @@ class PlaylistScreen extends StatelessWidget {
                                     padding: const EdgeInsets.only(
                                         left: 25.0, bottom: 10, right: 30),
                                     child: Column(
+                                      mainAxisSize: MainAxisSize.min,
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [

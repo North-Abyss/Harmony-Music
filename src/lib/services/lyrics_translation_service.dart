@@ -127,10 +127,20 @@ class MyMemoryProvider implements TranslationProvider {
           ),
         );
         final data = response.data;
+        final responseStatus =
+            data is Map ? int.tryParse('${data['responseStatus']}') : null;
         final responseData = data is Map ? data['responseData'] : null;
-        final text =
-            responseData is Map ? responseData['translatedText'] : null;
-        translated.add(text?.toString() ?? line);
+        final rawText = responseData is Map
+            ? responseData['translatedText']?.toString().trim()
+            : null;
+        final isErrorText = rawText == null ||
+            rawText.isEmpty ||
+            (responseStatus != null && responseStatus != 200) ||
+            rawText.toUpperCase().contains('PLEASE SELECT TWO DISTINCT LANGUAGES') ||
+            rawText.toUpperCase().contains('MYMEMORY WARNING') ||
+            rawText.toUpperCase().contains('INVALID LANGUAGE PAIR') ||
+            rawText.toUpperCase().contains('NO QUERY SPECIFIED');
+        translated.add(isErrorText ? line : rawText);
       } catch (_) {
         translated.add(line);
       }
@@ -196,6 +206,39 @@ class LyricsTranslationService {
     return buffer.toString().trimRight();
   }
 
+  /// Removes every cached translation for [songId] (synced and plain).
+  ///
+  /// Called whenever the user switches lyrics source, reloads, imports a local
+  /// file, or picks a different match so stale translations never leak across.
+  Future<void> clearTranslationsForSong(String songId) async {
+    try {
+      final box = await Hive.openBox('lyricsTranslations');
+      final staleKeys = box.keys
+          .where(
+            (key) =>
+                key is String &&
+                (key.startsWith('$songId|') ||
+                    key.startsWith('${songId}_synced|') ||
+                    key.startsWith('${songId}_plain|')),
+          )
+          .toList();
+      if (staleKeys.isNotEmpty) {
+        await box.deleteAll(staleKeys);
+      }
+    } catch (_) {}
+    try {
+      final lyricsBox = await Hive.openBox('lyrics');
+      final staleLyricsKeys = lyricsBox.keys
+          .where(
+            (key) => key is String && key.startsWith('${songId}_translated_'),
+          )
+          .toList();
+      if (staleLyricsKeys.isNotEmpty) {
+        await lyricsBox.deleteAll(staleLyricsKeys);
+      }
+    } catch (_) {}
+  }
+
   Future<String?> translateLyrics(
     String lyrics, {
     required String songId,
@@ -246,8 +289,8 @@ class LyricsTranslationService {
       final result = reassemble(lyrics, translated);
       await box.put('$songId|${used.id}|$resolvedTarget', result);
       return result;
-    } finally {
-      if (box.isOpen) await box.close();
+    } catch (_) {
+      rethrow;
     }
   }
 }

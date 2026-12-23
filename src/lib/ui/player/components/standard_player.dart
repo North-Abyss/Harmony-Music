@@ -100,8 +100,14 @@ class StandardPlayer extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.only(top: 40),
                           child: Center(
-                            child: AlbumArtNLyrics(
-                              playerArtImageSize: size.width * .29,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const LyricsSwitch(),
+                                AlbumArtNLyrics(
+                                  playerArtImageSize: size.width * .29,
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -129,7 +135,7 @@ class StandardPlayer extends StatelessWidget {
                     Obx(
                       () => playerController.showLyricsflag.value
                           ? SizedBox(
-                              height: size.height < 750 ? 60 : 90,
+                              height: size.height < 750 ? 96 : 112,
                             )
                           : SizedBox(
                               height: size.height < 750 ? 110 : 140,
