@@ -41,33 +41,42 @@ A cross platform app for music streaming made with Flutter(Android, Windows, lin
 
 # Architecture
 ```mermaid
-graph TD
-    UI[UI Layer - Flutter] --> GetX[GetX State Management]
-    
-    GetX --> Audio[Audio Layer]
-    GetX --> Network[Network Layer]
-    GetX --> Storage[Local Storage]
-    GetX --> Hardware[Hardware Integration]
-    
-    Audio --> JustAudio[just_audio - Android]
-    Audio --> MediaKit[media_kit - Desktop]
-    Audio --> AudioService[audio_service - Background]
-    
-    Network --> YTM[YouTube Music API]
-    Network --> Lyrics[LRCLib Synced Lyrics API]
-    Network --> Piped[Piped API]
-    
-    Storage --> Hive[Hive Database - Cache/Bookmarks]
-    
-    Hardware --> Scanner[QR Code Scanner]
-    Scanner --> ZXing[flutter_zxing - Barcode Decoding]
-    Scanner --> Camera[camera plugin - Live Feed]
-    Scanner --> FilePicker[file_picker - Linux Fallback]
-    
-    subgraph Automation
-      CI[GitHub Actions CI/CD] --> APK[Android APKs]
-      CI --> LNX[Linux Deb/Rpm/AppImage]
-      CI --> WIN[Windows Exe]
+flowchart TD
+    UI["UI Layer (Flutter - Mobile & Desktop)"] --> GetX["GetX State Management"]
+
+    GetX --> Audio["Audio & Playback Layer"]
+    GetX --> Network["Streaming & Metadata Layer"]
+    GetX --> Lyrics["Lyrics & Translation Layer"]
+    GetX --> Storage["Local Storage & Diagnostics"]
+    GetX --> Hardware["Hardware Integration"]
+
+    Audio --> JustAudio["just_audio (Android & iOS)"]
+    Audio --> MediaKit["media_kit (Linux & Windows)"]
+    Audio --> AudioService["audio_service (Background Controls)"]
+    Audio --> LocalProxy["LocalProxy (Cookie & Range Forwarding)"]
+
+    Network --> YTM["YouTube Music API"]
+    Network --> Stream["InnerTube Pipeline (IOS_PRODUCER -> VISIONOS -> TVHTML5 -> IOS)"]
+    Network --> Downloader["Downloader (Direct + Chunked HTTP 206)"]
+    Network --> Piped["Piped API"]
+
+    Lyrics --> LRCLib["LRCLib (Synced + Plain)"]
+    Lyrics --> KuGou["KuGou (JP / KR / CN / Anime Synced)"]
+    Lyrics --> LyricsOvh["lyrics.ovh (Plain Fallback)"]
+    Lyrics --> Translate["Background Translation (LibreTranslate / MyMemory)"]
+
+    Storage --> Hive["Hive DB (Cache, Bookmarks, Lyrics Offsets)"]
+    Storage --> LogExport["AppLogService (Cross-Platform Log Export)"]
+
+    Hardware --> Scanner["QR Code Scanner"]
+    Scanner --> ZXing["flutter_zxing (Barcode Decoding)"]
+    Scanner --> Camera["camera (Live Feed)"]
+    Scanner --> FilePicker["file_picker (Desktop Fallback)"]
+
+    subgraph Automation["CI/CD (GitHub Actions)"]
+      CI["Release & Quality Workflows"] --> APK["Android APKs (Gradle 9.5 / AGP 9.3.1)"]
+      CI --> LNX["Linux (DEB / RPM / AppImage)"]
+      CI --> WIN["Windows (EXE Installer)"]
     end
 ```
 
