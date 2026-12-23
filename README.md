@@ -106,6 +106,49 @@ scratch/plans in the git-ignored `workspace/`.
 
 <a href="https://github.com/North-Abyss/Harmony-Music/releases/latest"><img src ="https://github.com/North-Abyss/Harmony-Music/raw/main/src/images/don_github.png" width = "250"></a>
 
+## Quick Install / Update / Uninstall (curl)
+
+The Linux helper script lives in [scripts/install.sh](scripts/install.sh) and
+always fetches the latest release from GitHub (or pass `--version v1.13.5`).
+
+### Linux — Debian / Ubuntu (`.deb`)
+```bash
+# Install
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- install deb
+
+# Update
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- update deb
+
+# Uninstall
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- uninstall deb
+```
+
+### Linux — Fedora / RHEL / openSUSE (`.rpm`)
+```bash
+# Install
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- install rpm
+
+# Update
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- update rpm
+
+# Uninstall
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- uninstall rpm
+```
+
+### Linux — Arch (`.tar.gz` → `/opt/harmonymusic`)
+```bash
+# Install
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- install arch
+
+# Update
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- update arch
+
+# Uninstall
+curl -fsSL https://raw.githubusercontent.com/North-Abyss/Harmony-Music/main/scripts/install.sh | bash -s -- uninstall arch
+```
+
+> Tip: On Linux you can also omit the target (`deb`/`rpm`/`arch`) to auto-detect your distro.
+
 # Troubleshoot
 * if you are facing Notification control issue or music playback stopped by system optimization, please enable ignore battery optimization option from settings
 
