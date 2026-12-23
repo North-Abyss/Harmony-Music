@@ -9,6 +9,9 @@ PKG_NAME="harmonymusic"
 ARCH_INSTALL_DIR="/opt/harmonymusic"
 ARCH_BIN_LINK="/usr/local/bin/harmonymusic"
 ARCH_DESKTOP_FILE="/usr/local/share/applications/harmonymusic.desktop"
+TMPDIR_CLEANUP=""
+
+trap '[[ -n "${TMPDIR_CLEANUP:-}" ]] && rm -rf "$TMPDIR_CLEANUP"' EXIT
 
 ACTION="install"
 TARGET="auto"
@@ -148,10 +151,12 @@ do_install_or_update() {
 
   url="https://github.com/${REPO}/releases/download/${tag}/${asset}"
   tmpdir="$(mktemp -d)"
-  trap 'rm -rf "$tmpdir"' EXIT
+  TMPDIR_CLEANUP="$tmpdir"
+  chmod 0755 "$tmpdir"
 
   echo "Downloading ${asset} (${tag})..."
   curl -fL --progress-bar "$url" -o "${tmpdir}/${asset}"
+  chmod 0644 "${tmpdir}/${asset}"
   verify_checksum "$tmpdir" "$asset" "$tag"
 
   case "$target" in
