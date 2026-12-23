@@ -82,6 +82,7 @@ jobs:
         run: |
           dart pub global activate flutter_distributor
           export PATH="$PATH":"$HOME/.pub-cache/bin"
+          export ARCH=x86_64
           cp ../config/distribute_options.yaml distribute_options.yaml
           
           flutter_distributor release --name dev --jobs release-dev-linux-deb,release-dev-linux-rpm,release-dev-linux-appimage
@@ -137,6 +138,7 @@ jobs:
         run: |
           dart pub global activate flutter_distributor
           Copy-Item ..\config\distribute_options.yaml distribute_options.yaml -Force
+          Copy-Item ..\LICENSE LICENSE -Force
           flutter_distributor release --name dev --jobs release-dev-windows-exe
           
           if (!(Test-Path dist)) { mkdir dist }
